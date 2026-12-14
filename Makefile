@@ -48,7 +48,7 @@ fclean: clean
 re: fclean all
 
 test-config: $(NAME)
-	sh tests/config.sh ./$(NAME)
+	sh tests/test_config.sh ./$(NAME)
 
 -include $(DEP)
 
