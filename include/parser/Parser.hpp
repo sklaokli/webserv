@@ -1,68 +1,57 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Parser.hpp                                         :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/13 01:22:10 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 21:29:01 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #ifndef PARSER_HPP
 #define PARSER_HPP
 
-#include "config/Config.hpp"
-#include "config/LocationConfig.hpp"
 #include "config/ServerConfig.hpp"
-#include "parser/Lexer.hpp"
+#include "parser/Token.hpp"
+#include <cstddef>
 #include <set>
 #include <string>
 #include <vector>
 
-struct Directive {
-	std::string name;
-	std::vector<std::string> args;
-	size_t line;
-
-	Directive();
-	Directive(const std::string&, size_t);
-};
-
 class Parser {
 public:
-	Parser();
-	explicit Parser(const std::string&);
-	Parser(const Parser&);
-	Parser& operator=(const Parser&);
-	~Parser();
-
-	bool parseArgs(int, char**);
-	Config parseConfig();
-	Config parseConfig(const std::string&);
-
-	const std::string& getFilePath() const;
+	static std::vector<ServerConfig> parse(const std::string& text);
 
 private:
-	std::string _filePath;
-	std::vector<Token> _tokens;
-	std::vector<Token>::const_iterator _it;
-	std::vector<Token>::const_iterator _end;
+	struct Directive {
+		std::string name;
+		std::vector<std::string> args;
+		size_t line;
+		size_t column;
 
-	void parse(const std::string&, Config&);
-	bool isDone() const;
-	void expect(const std::string&);
+		explicit Directive(const Token&);
+	};
+
+	struct ServerDirectives {
+		std::set<std::string> configured;
+		std::string listenHost;
+		std::string host;
+	};
+
+	struct LocationDraft {
+		LocationConfig config;
+		std::set<std::string> configured;
+
+		explicit LocationDraft(const std::string&);
+	};
+
+	std::vector<Token> _tokens;
+	size_t _position;
+
+	explicit Parser(const std::string&);
+	bool isNext(Token::Kind) const;
+	bool isKeyword(const std::string&) const;
+	void expect(Token::Kind, const std::string&);
 	Directive readDirective();
 
-	void parseServer(Config&);
-	void parseServerDirective(ServerConfig&, std::set<std::string>&);
-	void parseListen(const Directive&, ServerConfig&);
-	void parseHost(const Directive&, ServerConfig&);
+	std::vector<ServerConfig> parseServers();
+	ServerConfig parseServer();
+	void parseServerDirective(ServerConfig&, ServerDirectives&);
+	void parseListen(const Directive&, ServerConfig&, std::string&);
 	void parseServerName(const Directive&, ServerConfig&);
 	void parseErrorPage(const Directive&, ServerConfig&);
 
-	void parseLocation(std::vector<LocationConfig>&);
+	LocationDraft parseLocation();
 	void parseLocationDirective(LocationConfig&, std::set<std::string>&);
 	void parseAllowMethods(const Directive&, LocationConfig&);
 	void parseAutoindex(const Directive&, LocationConfig&);
@@ -71,24 +60,18 @@ private:
 	void parseUploadStore(const Directive&, LocationConfig&);
 	void parseCgiExt(const Directive&, LocationConfig&);
 
-	static std::string parseRoot(const Directive&);
-	static std::string parseIndex(const Directive&);
 	static size_t parseClientMaxBodySize(const Directive&);
-	static size_t parseSize(const std::string&);
+	static std::string normalizeHost(const std::string&);
 
-	static void inheritLocation(LocationConfig&, const ServerConfig&);
-	static void validate(Config&);
-	static void checkSingle(const std::string&, size_t, std::set<std::string>&);
+	static void finalizeLocation(LocationDraft&, const ServerConfig&);
+	static void checkSingle(const std::string&, std::set<std::string>&);
 
-	static bool isValidHost(const std::string&);
 	static bool isValidPort(int);
 	static bool isValidMethod(const std::string&);
 	static bool isValidErrorCode(int);
 	static bool isValidRedirectCode(int);
 
-	static void assertArgs(const Directive&, size_t);
-	static void assertArgs(const Directive&, size_t, size_t);
-	static void assertMinArgs(const Directive&, size_t);
+	static void requireArgs(const Directive&, size_t min, size_t max);
 };
 
 #endif

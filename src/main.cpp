@@ -1,29 +1,49 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   main.cpp                                           :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/11 11:51:46 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 20:30:00 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #include "config/Config.hpp"
-#include "parser/Parser.hpp"
 #include "utils/Logger.hpp"
-#include <iostream>
+#include "utils/Utils.hpp"
+#include <exception>
 #include <string>
 
+static bool parseArgs(int argc, char** argv, std::string& filePath) {
+	filePath = "conf/default.conf";
+	bool configSet = false;
+	bool debugSet = false;
+
+	for (int i = 1; i < argc; ++i) {
+		std::string arg = argv[i];
+		if (arg == "--debug" || arg == "-d") {
+			if (debugSet) {
+				Logger::error("Duplicate option '" + arg + "'");
+				return false;
+			}
+			Logger::setLogLevel(Logger::DEBUG);
+			debugSet = true;
+		} else if (!arg.empty() && arg[0] == '-') {
+			Logger::error("Unknown option '" + arg + "'");
+			return false;
+		} else if (!configSet) {
+			filePath = arg;
+			configSet = true;
+		} else {
+			Logger::error("Too many arguments");
+			return false;
+		}
+	}
+	return true;
+}
+
 int main(int argc, char** argv) {
-	Parser parser;
-	if (!parser.parseArgs(argc, argv)) return 1;
+	std::string filePath;
+	if (!parseArgs(argc, argv, filePath)) return 1;
 
 	Logger::info("Starting webserv...");
 	try {
 		Logger::info("Loading configuration...");
-		Config config = parser.parseConfig();
+		const Config config = Config::load(filePath);
+		Logger::info("Loaded configuration: " + config.getPath());
+		Logger::info("Loaded " + Utils::toString(config.getServers().size()) +
+		             " virtual server(s)");
+		config.dump();
 
 		// Server webserv(config);
 		// webserv.run();

@@ -1,15 +1,3 @@
-# **************************************************************************** #
-#                                                                              #
-#                                                         :::      ::::::::    #
-#    Makefile                                           :+:      :+:    :+:    #
-#                                                     +:+ +:+         +:+      #
-#    By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+         #
-#                                                 +#+#+#+#+#+   +#+            #
-#    Created: 2026/06/24 06:39:09 by sklaokli          #+#    #+#              #
-#    Updated: 2026/09/16 00:55:42 by sklaokli         ###   ########.fr        #
-#                                                                              #
-# **************************************************************************** #
-
 NAME		:=	webserv
 
 SRC_DIR		:=	src
@@ -59,6 +47,9 @@ fclean: clean
 
 re: fclean all
 
+test-config: $(NAME)
+	sh tests/config.sh ./$(NAME)
+
 -include $(DEP)
 
-.PHONY: all clean fclean re
+.PHONY: all clean fclean re test-config

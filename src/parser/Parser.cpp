@@ -1,420 +1,289 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Parser.cpp                                         :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/13 15:13:48 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 21:39:31 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #include "parser/Parser.hpp"
-#include "utils/Logger.hpp"
+#include "parser/Lexer.hpp"
 #include "utils/Utils.hpp"
-#include <algorithm>
-#include <cctype>
-#include <set>
-#include <sstream>
 #include <stdexcept>
 
-Directive::Directive() : name(""), args(), line(0) {}
+Parser::Directive::Directive(const Token& token)
+    : name(token.value), args(), line(token.line), column(token.column) {}
 
-Directive::Directive(const std::string& n, size_t l)
-    : name(n), args(), line(l) {}
+Parser::LocationDraft::LocationDraft(const std::string& path)
+    : config(path), configured() {}
 
-Parser::Parser() : _filePath("conf/default.conf"), _tokens(), _it(), _end() {}
+Parser::Parser(const std::string& text)
+    : _tokens(Lexer::tokenize(text)), _position(0) {}
 
-Parser::Parser(const std::string& filePath)
-    : _filePath(filePath), _tokens(), _it(), _end() {}
-
-Parser::Parser(const Parser& other)
-    : _filePath(other._filePath)
-    , _tokens(other._tokens)
-    , _it(_tokens.begin())
-    , _end(_tokens.end()) {
-	if (!other._tokens.empty() && other._it != other._tokens.end()) {
-		size_t offset = other._it - other._tokens.begin();
-		_it = _tokens.begin() + offset;
-	}
+static std::runtime_error parseError(
+    size_t line, size_t column, const std::string& message) {
+	return std::runtime_error("Configuration error at " + Utils::toString(line) +
+	                          ":" + Utils::toString(column) + ": " + message);
 }
 
-Parser& Parser::operator=(const Parser& other) {
-	if (this != &other) {
-		_filePath = other._filePath;
-		_tokens = other._tokens;
-		_it = _tokens.begin();
-		_end = _tokens.end();
-		if (!other._tokens.empty() && other._it != other._tokens.end()) {
-			size_t offset = other._it - other._tokens.begin();
-			_it = _tokens.begin() + offset;
+std::vector<ServerConfig> Parser::parse(const std::string& text) {
+	Parser parser(text);
+	return parser.parseServers();
+}
+
+bool Parser::isNext(Token::Kind kind) const {
+	return _position < _tokens.size() && _tokens[_position].kind == kind;
+}
+
+bool Parser::isKeyword(const std::string& word) const {
+	return isNext(Token::WORD) && _tokens[_position].value == word;
+}
+
+void Parser::expect(Token::Kind kind, const std::string& expected) {
+	if (_position == _tokens.size()) {
+		const std::string message =
+		    "Reached end of file while expecting '" + expected + "'";
+		if (!_tokens.empty()) {
+			const Token& last = _tokens.back();
+			throw parseError(last.line, last.column, message);
 		}
+		throw std::runtime_error(message);
 	}
-	return *this;
+	const Token& token = _tokens[_position];
+	if (token.kind != kind || (kind == Token::WORD && token.value != expected)) {
+		throw parseError(token.line, token.column,
+		                 "Expected '" + expected + "', found '" + token.value + "'");
+	}
+	++_position;
 }
 
-Parser::~Parser() {}
-
-Config Parser::parseConfig() {
-	if (_filePath.empty()) {
-		_filePath = "conf/default.conf";
+Parser::Directive Parser::readDirective() {
+	if (!isNext(Token::WORD)) {
+		const Token& token = _tokens[_position];
+		throw parseError(token.line, token.column, "Expected a directive name");
 	}
-	return parseConfig(_filePath);
-}
-
-Config Parser::parseConfig(const std::string& filePath) {
-	Config config;
-	parse(filePath, config);
-	return config;
-}
-
-const std::string& Parser::getFilePath() const {
-	return _filePath;
-}
-
-bool Parser::parseArgs(int argc, char** argv) {
-	std::string filePath = "conf/default.conf";
-	bool configSet = false;
-	bool debugSet = false;
-
-	for (int i = 1; i < argc; ++i) {
-		std::string arg = argv[i];
-		if (arg == "--debug" || arg == "-d") {
-			if (debugSet) {
-				Logger::error("Duplicate option '" + arg + "'");
-				return false;
-			}
-			Logger::setLogLevel(Logger::DEBUG);
-			debugSet = true;
-		} else if (!arg.empty() && arg[0] == '-') {
-			Logger::error("Unknown option '" + arg + "'");
-			return false;
-		} else if (!configSet) {
-			filePath = arg;
-			configSet = true;
-		} else {
-			Logger::error("Too many arguments");
-			return false;
-		}
+	const Token& token = _tokens[_position++];
+	Directive dir(token);
+	while (isNext(Token::WORD) || isNext(Token::QUOTED)) {
+		dir.args.push_back(_tokens[_position++].value);
 	}
-	_filePath = filePath;
-	return true;
-}
-
-void Parser::parse(const std::string& filePath, Config& config) {
-	_filePath = filePath;
-	std::string content = Utils::readFile(_filePath);
-	if (content.empty()) {
-		throw std::runtime_error("Configuration file is empty: " + _filePath);
-	}
-	Logger::debug("Read " + Utils::toString(content.length()) + " bytes from " +
-	              _filePath);
-
-	_tokens = Lexer::tokenize(content);
-	_it = _tokens.begin();
-	_end = _tokens.end();
-
-	config.setPath(_filePath);
-	while (!isDone()) {
-		parseServer(config);
-	}
-
-	if (config.getServers().empty()) {
-		throw std::runtime_error("No server blocks found in " + _filePath);
-	}
-
-	validate(config);
-	Logger::info("Parsed configuration: " + _filePath);
-	Logger::info("Loaded " + Utils::toString(config.getServers().size()) +
-	             " virtual server(s)");
-	config.dump();
-
-	_tokens.clear();
-	_it = _tokens.end();
-	_end = _tokens.end();
-}
-
-bool Parser::isDone() const {
-	return _it == _end;
-}
-
-void Parser::expect(const std::string& expected) {
-	if (_it == _end) {
-		throw std::runtime_error(
-		    "Reached end of file while expecting '" + expected + "'");
-	}
-
-	if (_it->value != expected) {
-		std::string line = Utils::toString(_it->line);
-		std::string token = _it->value;
-		throw std::runtime_error("Expected '" + expected + "' on line " + line +
-		                         ", found '" + token + "'");
-	}
-
-	++_it;
-}
-
-Directive Parser::readDirective() {
-	if (_it == _end) {
-		throw std::runtime_error("Unexpected EOF while reading directive");
-	}
-	Directive dir(_it->value, _it->line);
-	++_it;
-
-	if (_it == _end || _it->value == ";" || _it->value == "{" ||
-	    _it->value == "}") {
-		throw std::runtime_error("Unexpected '" +
-		                         (_it != _end ? _it->value : "EOF") +
-		                         "' on line " + Utils::toString(dir.line));
-	}
-
-	while (_it != _end && _it->value != ";" && _it->value != "{" &&
-	       _it->value != "}") {
-		dir.args.push_back(_it->value);
-		++_it;
-	}
-
-	expect(";");
+	expect(Token::SEMICOLON, ";");
 	return dir;
 }
 
-void Parser::parseServer(Config& config) {
-	if (_it == _end) {
-		throw std::runtime_error(
-		    "Reached end of file while expecting 'server'");
+std::vector<ServerConfig> Parser::parseServers() {
+	std::vector<ServerConfig> servers;
+	while (_position < _tokens.size()) {
+		servers.push_back(parseServer());
 	}
-	expect("server");
-	expect("{");
+	return servers;
+}
+
+ServerConfig Parser::parseServer() {
+	expect(Token::WORD, "server");
+	expect(Token::OPEN_BRACE, "{");
 
 	ServerConfig server;
-	std::set<std::string> configured;
-	std::vector<LocationConfig> locations;
-
-	while (_it != _end && _it->value != "}") {
-		if (_it->value == "location") {
-			parseLocation(locations);
+	ServerDirectives directives;
+	std::vector<LocationDraft> locations;
+	while (_position < _tokens.size() && !isNext(Token::CLOSE_BRACE)) {
+		if (isKeyword("location")) {
+			locations.push_back(parseLocation());
 		} else {
-			parseServerDirective(server, configured);
+			parseServerDirective(server, directives);
 		}
 	}
 
-	expect("}");
-
-	for (size_t i = 0; i < locations.size(); ++i) {
-		inheritLocation(locations[i], server);
-		server.addLocation(locations[i]);
+	expect(Token::CLOSE_BRACE, "}");
+	if (!directives.host.empty() && !directives.listenHost.empty() &&
+	    directives.host != directives.listenHost) {
+		const Token& end = _tokens[_position - 1];
+		throw parseError(end.line, end.column,
+		                 "Conflicting addresses in 'host' and 'listen'");
+	}
+	if (!directives.host.empty()) {
+		server.setHost(directives.host);
+	} else if (!directives.listenHost.empty()) {
+		server.setHost(directives.listenHost);
 	}
 
-	config.addServer(server);
+	for (size_t i = 0; i < locations.size(); ++i) {
+		finalizeLocation(locations[i], server);
+		server.addLocation(locations[i].config);
+	}
+	return server;
 }
 
 void Parser::checkSingle(
-    const std::string& name, size_t line, std::set<std::string>& configured) {
+    const std::string& name, std::set<std::string>& configured) {
 	if (!configured.insert(name).second) {
-		throw std::runtime_error("Duplicate directive '" + name + "' on line " +
-		                         Utils::toString(line));
+		throw std::runtime_error("Duplicate directive '" + name + "'");
 	}
 }
 
 void Parser::parseServerDirective(
-    ServerConfig& server, std::set<std::string>& configured) {
-	Directive dir = readDirective();
-	if (dir.name == "listen") {
-		checkSingle(dir.name, dir.line, configured);
-		parseListen(dir, server);
-	} else if (dir.name == "host") {
-		checkSingle(dir.name, dir.line, configured);
-		parseHost(dir, server);
-	} else if (dir.name == "server_name") {
-		parseServerName(dir, server);
-	} else if (dir.name == "client_max_body_size") {
-		checkSingle(dir.name, dir.line, configured);
-		server.setClientMaxBodySize(parseClientMaxBodySize(dir));
-	} else if (dir.name == "root") {
-		checkSingle(dir.name, dir.line, configured);
-		server.setRoot(parseRoot(dir));
-	} else if (dir.name == "index") {
-		checkSingle(dir.name, dir.line, configured);
-		server.setIndex(parseIndex(dir));
-	} else if (dir.name == "error_page") {
-		parseErrorPage(dir, server);
-	} else {
-		throw std::runtime_error("Unknown directive '" + dir.name +
-		                         "' on line " + Utils::toString(dir.line));
+    ServerConfig& server, ServerDirectives& directives) {
+	const Directive dir = readDirective();
+	try {
+		if (dir.name != "server_name" && dir.name != "error_page") {
+			checkSingle(dir.name, directives.configured);
+		}
+		if (dir.name == "listen") {
+			parseListen(dir, server, directives.listenHost);
+		} else if (dir.name == "host") {
+			requireArgs(dir, 1, 1);
+			directives.host = normalizeHost(dir.args[0]);
+		} else if (dir.name == "server_name") {
+			parseServerName(dir, server);
+		} else if (dir.name == "client_max_body_size") {
+			server.setClientMaxBodySize(parseClientMaxBodySize(dir));
+		} else if (dir.name == "root") {
+			requireArgs(dir, 1, 1);
+			server.setRoot(dir.args[0]);
+		} else if (dir.name == "index") {
+			requireArgs(dir, 1, 1);
+			server.setIndex(dir.args[0]);
+		} else if (dir.name == "error_page") {
+			parseErrorPage(dir, server);
+		} else {
+			throw std::runtime_error("Unknown directive '" + dir.name +
+			                         "'");
+		}
+	} catch (const std::runtime_error& error) {
+		throw parseError(dir.line, dir.column, error.what());
 	}
 }
 
-void Parser::parseListen(const Directive& dir, ServerConfig& server) {
-	assertArgs(dir, 1);
-	std::string arg = dir.args[0];
-	size_t colon = arg.find(':');
-	std::string host = server.getHost();
+void Parser::parseListen(
+    const Directive& dir, ServerConfig& server, std::string& host) {
+	requireArgs(dir, 1, 1);
+	const std::string& arg = dir.args[0];
+	const size_t colon = arg.find(':');
 	std::string portStr = arg;
 
 	if (colon != std::string::npos) {
-		if (colon + 1 >= arg.length()) {
-			throw std::runtime_error(
-			    "Missing port after ':' on line " + Utils::toString(dir.line));
-		}
-		if (colon == 0) {
-			host = "127.0.0.1";
-		} else {
-			host = arg.substr(0, colon);
-		}
+		host = colon == 0 ? "127.0.0.1" :
+		                    normalizeHost(arg.substr(0, colon));
 		portStr = arg.substr(colon + 1);
 	}
-	if (!isValidHost(host)) {
-		throw std::runtime_error(
-		    "Invalid host '" + host + "' on line " + Utils::toString(dir.line));
-	}
-	if (host == "localhost") {
-		host = "127.0.0.1";
-	}
-	int port = Utils::toInt(portStr);
+	const int port = Utils::toInt(portStr);
 	if (!isValidPort(port)) {
-		throw std::runtime_error("Invalid port '" + portStr + "' on line " +
-		                         Utils::toString(dir.line));
+		throw std::runtime_error("Invalid port '" + portStr + "'");
 	}
-	server.setHost(host);
 	server.setPort(port);
 }
 
-void Parser::parseHost(const Directive& dir, ServerConfig& server) {
-	assertArgs(dir, 1);
-	if (!isValidHost(dir.args[0])) {
-		throw std::runtime_error("Invalid host '" + dir.args[0] + "' on line " +
-		                         Utils::toString(dir.line));
-	}
-	std::string host = dir.args[0];
-	if (host == "localhost") {
-		host = "127.0.0.1";
-	}
-	server.setHost(host);
-}
-
 void Parser::parseServerName(const Directive& dir, ServerConfig& server) {
-	assertMinArgs(dir, 1);
+	requireArgs(dir, 1, 0);
 	for (std::vector<std::string>::const_iterator it = dir.args.begin();
 	     it != dir.args.end(); ++it) {
+		if (it->empty()) {
+			throw std::runtime_error("Empty server_name");
+		}
 		server.addServerName(*it);
 	}
 }
 
 void Parser::parseErrorPage(const Directive& dir, ServerConfig& server) {
-	assertMinArgs(dir, 2);
+	requireArgs(dir, 2, 0);
 	std::string uri = dir.args.back();
 	for (std::vector<std::string>::const_iterator it = dir.args.begin();
 	     it != dir.args.end() - 1; ++it) {
 		int code = Utils::toInt(*it);
 		if (!isValidErrorCode(code)) {
 			throw std::runtime_error("Invalid HTTP error code '" + *it +
-			                         "' on line " + Utils::toString(dir.line));
+			                         "'");
 		}
 		server.addErrorPage(code, uri);
 	}
 }
 
-void Parser::parseLocation(std::vector<LocationConfig>& locations) {
-	if (_it == _end) {
-		throw std::runtime_error(
-		    "Reached end of file while expecting 'location'");
+Parser::LocationDraft Parser::parseLocation() {
+	const Token& keyword = _tokens[_position];
+	expect(Token::WORD, "location");
+	if (!isNext(Token::WORD) && !isNext(Token::QUOTED)) {
+		throw parseError(keyword.line, keyword.column, "Missing location path");
 	}
-	size_t line = _it->line;
-	expect("location");
-
-	if (_it == _end || _it->value == "{" || _it->value == ";") {
-		throw std::runtime_error(
-		    "Missing location path on line " + Utils::toString(line));
+	const Token& path = _tokens[_position++];
+	if (path.value.empty() || path.value[0] != '/') {
+		throw parseError(path.line, path.column, "Location path must start with '/'");
 	}
+	expect(Token::OPEN_BRACE, "{");
 
-	std::string path = _it->value;
-	if (path.empty() || path[0] != '/') {
-		throw std::runtime_error("Location path must start with '/' on line " +
-		                         Utils::toString(_it->line));
+	LocationDraft location(path.value);
+	while (_position < _tokens.size() && !isNext(Token::CLOSE_BRACE)) {
+		parseLocationDirective(location.config, location.configured);
 	}
-	++_it;
-
-	expect("{");
-
-	LocationConfig loc(path);
-	std::set<std::string> configured;
-
-	while (_it != _end && _it->value != "}") {
-		parseLocationDirective(loc, configured);
-	}
-
-	expect("}");
-
-	locations.push_back(loc);
+	expect(Token::CLOSE_BRACE, "}");
+	return location;
 }
 
 void Parser::parseLocationDirective(
     LocationConfig& loc, std::set<std::string>& configured) {
-	Directive dir = readDirective();
-	if (dir.name == "allow_methods") {
-		checkSingle(dir.name, dir.line, configured);
-		parseAllowMethods(dir, loc);
-	} else if (dir.name == "root") {
-		checkSingle(dir.name, dir.line, configured);
-		loc.setRoot(parseRoot(dir));
-	} else if (dir.name == "index") {
-		checkSingle(dir.name, dir.line, configured);
-		loc.setIndex(parseIndex(dir));
-	} else if (dir.name == "autoindex") {
-		checkSingle(dir.name, dir.line, configured);
-		parseAutoindex(dir, loc);
-	} else if (dir.name == "return") {
-		checkSingle(dir.name, dir.line, configured);
-		parseReturn(dir, loc);
-	} else if (dir.name == "client_max_body_size") {
-		checkSingle(dir.name, dir.line, configured);
-		loc.setClientMaxBodySize(parseClientMaxBodySize(dir));
-	} else if (dir.name == "upload_enable") {
-		checkSingle(dir.name, dir.line, configured);
-		parseUploadEnable(dir, loc);
-	} else if (dir.name == "upload_store") {
-		checkSingle(dir.name, dir.line, configured);
-		parseUploadStore(dir, loc);
-	} else if (dir.name == "cgi_ext") {
-		parseCgiExt(dir, loc);
-	} else {
-		throw std::runtime_error("Unknown directive '" + dir.name +
-		                         "' in location on line " +
-		                         Utils::toString(dir.line));
+	const Directive dir = readDirective();
+	try {
+		if (dir.name != "cgi_ext") {
+			checkSingle(dir.name, configured);
+		}
+		if (dir.name == "allow_methods") {
+			parseAllowMethods(dir, loc);
+		} else if (dir.name == "root" || dir.name == "alias") {
+			requireArgs(dir, 1, 1);
+			if (configured.count("root") && configured.count("alias")) {
+				throw std::runtime_error("root and alias are mutually exclusive");
+			}
+			if (dir.name == "root") {
+				loc.setRoot(dir.args[0]);
+			} else {
+				if (dir.args[0].empty()) {
+					throw std::runtime_error("Empty alias");
+				}
+				loc.setAlias(dir.args[0]);
+			}
+		} else if (dir.name == "index") {
+			requireArgs(dir, 1, 1);
+			loc.setIndex(dir.args[0]);
+		} else if (dir.name == "autoindex") {
+			parseAutoindex(dir, loc);
+		} else if (dir.name == "return") {
+			parseReturn(dir, loc);
+		} else if (dir.name == "client_max_body_size") {
+			loc.setClientMaxBodySize(parseClientMaxBodySize(dir));
+		} else if (dir.name == "upload_enable") {
+			parseUploadEnable(dir, loc);
+		} else if (dir.name == "upload_store") {
+			parseUploadStore(dir, loc);
+		} else if (dir.name == "cgi_ext") {
+			parseCgiExt(dir, loc);
+		} else {
+			throw std::runtime_error("Unknown directive '" + dir.name +
+			                         "' in location");
+		}
+	} catch (const std::runtime_error& error) {
+		throw parseError(dir.line, dir.column, error.what());
 	}
 }
 
 void Parser::parseAllowMethods(const Directive& dir, LocationConfig& loc) {
-	assertMinArgs(dir, 1);
+	requireArgs(dir, 1, 0);
 	for (std::vector<std::string>::const_iterator it = dir.args.begin();
 	     it != dir.args.end(); ++it) {
 		if (!isValidMethod(*it)) {
 			throw std::runtime_error("Invalid HTTP method '" + *it +
-			                         "' on line " + Utils::toString(dir.line));
+			                         "'");
 		}
 		loc.addAllowedMethod(*it);
 	}
 }
 
 void Parser::parseAutoindex(const Directive& dir, LocationConfig& loc) {
-	assertArgs(dir, 1);
+	requireArgs(dir, 1, 1);
 	if (dir.args[0] != "on" && dir.args[0] != "off") {
 		throw std::runtime_error(
-		    "Directive 'autoindex' must be 'on' or 'off' on line " +
-		    Utils::toString(dir.line));
+		    "Directive 'autoindex' must be 'on' or 'off'");
 	}
 	loc.setAutoindex(dir.args[0] == "on");
 }
 
 void Parser::parseReturn(const Directive& dir, LocationConfig& loc) {
-	assertArgs(dir, 1, 2);
+	requireArgs(dir, 1, 2);
 	if (dir.args.size() == 2) {
 		int code = Utils::toInt(dir.args[0]);
 		if (!isValidRedirectCode(code)) {
 			throw std::runtime_error("Invalid redirect status code '" +
-			                         dir.args[0] + "' on line " +
-			                         Utils::toString(dir.line));
+			                         dir.args[0] + "'");
 		}
 		loc.setRedirect(code, dir.args[1]);
 	} else {
@@ -423,189 +292,83 @@ void Parser::parseReturn(const Directive& dir, LocationConfig& loc) {
 }
 
 void Parser::parseUploadEnable(const Directive& dir, LocationConfig& loc) {
-	assertArgs(dir, 1);
+	requireArgs(dir, 1, 1);
 	if (dir.args[0] != "on" && dir.args[0] != "off") {
 		throw std::runtime_error(
-		    "Directive 'upload_enable' must be 'on' or 'off' on line " +
-		    Utils::toString(dir.line));
+		    "Directive 'upload_enable' must be 'on' or 'off'");
 	}
 	loc.setUploadEnable(dir.args[0] == "on");
 }
 
 void Parser::parseUploadStore(const Directive& dir, LocationConfig& loc) {
-	assertArgs(dir, 1);
+	requireArgs(dir, 1, 1);
 	loc.setUploadStore(dir.args[0]);
 }
 
 void Parser::parseCgiExt(const Directive& dir, LocationConfig& loc) {
-	assertArgs(dir, 2);
+	requireArgs(dir, 2, 2);
 	std::string ext = dir.args[0];
 	if (ext.empty()) {
 		throw std::runtime_error(
-		    "Empty CGI extension on line " + Utils::toString(dir.line));
+		    "Empty CGI extension");
 	}
 	if (ext[0] != '.') {
 		ext = "." + ext;
 	}
 	if (loc.getCgiExt().find(ext) != loc.getCgiExt().end()) {
 		throw std::runtime_error("Duplicate CGI extension '" + ext +
-		                         "' on line " + Utils::toString(dir.line));
+		                         "'");
 	}
 	loc.addCgiExt(ext, dir.args[1]);
 }
 
-std::string Parser::parseRoot(const Directive& dir) {
-	assertArgs(dir, 1);
-	return dir.args[0];
-}
-
-std::string Parser::parseIndex(const Directive& dir) {
-	assertArgs(dir, 1);
-	return dir.args[0];
-}
-
 size_t Parser::parseClientMaxBodySize(const Directive& dir) {
-	assertArgs(dir, 1);
-	return parseSize(dir.args[0]);
+	requireArgs(dir, 1, 1);
+	return Utils::parseSize(dir.args[0]);
 }
 
-size_t Parser::parseSize(const std::string& str) {
-	if (str.empty()) {
-		throw std::runtime_error("Empty size string");
+void Parser::finalizeLocation(
+    LocationDraft& location, const ServerConfig& server) {
+	LocationConfig& config = location.config;
+	if (!location.configured.count("root")) {
+		config.setRoot(server.getRoot());
 	}
-	char unit = str[str.length() - 1];
-	size_t multiplier = 1;
-	std::string numStr = str;
-
-	if (unit == 'k' || unit == 'K') {
-		multiplier = Config::SizeUnits::KB;
-		numStr = str.substr(0, str.length() - 1);
-	} else if (unit == 'm' || unit == 'M') {
-		multiplier = Config::SizeUnits::MB;
-		numStr = str.substr(0, str.length() - 1);
-	} else if (unit == 'g' || unit == 'G') {
-		multiplier = Config::SizeUnits::GB;
-		numStr = str.substr(0, str.length() - 1);
+	if (!location.configured.count("index")) {
+		config.setIndex(server.getIndex());
 	}
-
-	if (numStr.empty()) {
-		throw std::runtime_error("Invalid size: '" + str + "'");
+	if (!location.configured.count("client_max_body_size")) {
+		config.setClientMaxBodySize(server.getClientMaxBodySize());
 	}
-	for (size_t i = 0; i < numStr.length(); ++i) {
-		if (!std::isdigit(static_cast<unsigned char>(numStr[i]))) {
-			throw std::runtime_error(
-			    "Invalid character in size: '" + str + "'");
-		}
-	}
-
-	std::istringstream iss(numStr);
-	size_t baseVal;
-	if (!(iss >> baseVal) || !iss.eof()) {
-		throw std::runtime_error("Invalid size value: '" + str + "'");
-	}
-	if (multiplier > 1 && baseVal > (static_cast<size_t>(-1) / multiplier)) {
-		throw std::runtime_error(
-		    "Size value causes integer overflow: '" + str + "'");
-	}
-	return baseVal * multiplier;
-}
-
-void Parser::inheritLocation(LocationConfig& loc, const ServerConfig& server) {
-	if (loc.getRoot().empty()) {
-		loc.setRoot(server.getRoot());
-	}
-	if (loc.getIndex().empty()) {
-		loc.setIndex(server.getIndex());
-	}
-	if (loc.getClientMaxBodySize() == 0) {
-		loc.setClientMaxBodySize(server.getClientMaxBodySize());
-	}
-	if (loc.getAllowedMethods().empty()) {
-		loc.addAllowedMethod("GET");
+	if (!location.configured.count("allow_methods")) {
+		config.addAllowedMethod("GET");
 	}
 }
 
-void Parser::validate(Config& config) {
-	std::set<std::string> seenEndpoints;
-	std::vector<ServerConfig>& servers = config.getServers();
+std::string Parser::normalizeHost(const std::string& host) {
+	if (host == "localhost") return "127.0.0.1";
 
-	for (std::vector<ServerConfig>::iterator sit = servers.begin();
-	     sit != servers.end(); ++sit) {
-		std::string endpoint = sit->getEndpoint();
-
-		if (seenEndpoints.insert(endpoint).second) {
-			sit->setDefault(true);
-		}
-
-		const std::vector<LocationConfig>& locs = sit->getLocations();
-		for (size_t i = 0; i < locs.size(); ++i) {
-			for (size_t j = i + 1; j < locs.size(); ++j) {
-				if (locs[i].getPath() == locs[j].getPath()) {
-					throw std::runtime_error("Duplicate location path '" +
-					                         locs[i].getPath() +
-					                         "' in server " + endpoint);
-				}
-			}
-		}
-	}
-
-	for (size_t i = 0; i < servers.size(); ++i) {
-		std::string ep1 = servers[i].getEndpoint();
-		const std::vector<std::string>& names1 = servers[i].getServerNames();
-
-		for (size_t j = i + 1; j < servers.size(); ++j) {
-			std::string ep2 = servers[j].getEndpoint();
-			if (ep1 != ep2) continue;
-
-			const std::vector<std::string>& names2 =
-			    servers[j].getServerNames();
-
-			if (names1.empty() && names2.empty()) {
-				throw std::runtime_error(
-				    "Conflicting default server (duplicate unnamed server) "
-				    "on " +
-				    ep1);
-			}
-
-			for (size_t n1 = 0; n1 < names1.size(); ++n1) {
-				for (size_t n2 = 0; n2 < names2.size(); ++n2) {
-					if (names1[n1] == names2[n2]) {
-						throw std::runtime_error("Conflicting server_name '" +
-						                         names1[n1] + "' on " + ep1);
-					}
-				}
-			}
-		}
-	}
-}
-
-bool Parser::isValidHost(const std::string& host) {
-	if (host.empty()) return false;
-	if (host == "localhost") return true;
-
+	std::string address;
 	size_t start = 0;
-	size_t dots = 0;
-
-	for (size_t i = 0; i <= host.length(); ++i) {
-		if (i == host.length() || host[i] == '.') {
-			if (i == start || i - start > 3) return false;
-			std::string octetStr = host.substr(start, i - start);
-			for (size_t j = 0; j < octetStr.length(); ++j) {
-				if (!std::isdigit(static_cast<unsigned char>(octetStr[j]))) {
-					return false;
-				}
-			}
-			int octet = Utils::toInt(octetStr);
-			if (octet < Config::IpV4::MIN || octet > Config::IpV4::MAX) {
-				return false;
-			}
-			if (i < host.length()) {
-				++dots;
-				start = i + 1;
-			}
+	size_t octets = 0;
+	while (start < host.size()) {
+		const size_t dot = host.find('.', start);
+		const std::string octet = host.substr(start, dot - start);
+		if (octet.empty() || octet.size() > 3 ||
+		    octet.find_first_not_of("0123456789") != std::string::npos) {
+			break;
 		}
+		const int number = Utils::toInt(octet);
+		if (number > 255) break;
+
+		if (octets++ != 0) address += '.';
+		address += Utils::toString(number);
+		if (dot == std::string::npos) {
+			if (octets == 4) return address;
+			break;
+		}
+		start = dot + 1;
 	}
-	return dots == 3;
+	throw std::runtime_error("Invalid host '" + host + "'");
 }
 
 bool Parser::isValidPort(int port) {
@@ -628,40 +391,20 @@ bool Parser::isValidRedirectCode(int code) {
 	       code <= LocationConfig::StatusCodes::MAX;
 }
 
-void Parser::assertArgs(const Directive& dir, size_t expected) {
-	if (dir.args.size() != expected) {
-		throw std::runtime_error("Directive '" + dir.name + "' requires " +
-		                         Utils::toString(expected) +
-		                         (expected == 1 ? " argument" : " arguments") +
-		                         " on line " + Utils::toString(dir.line));
+void Parser::requireArgs(const Directive& dir, size_t min, size_t max) {
+	const size_t count = dir.args.size();
+	if (count >= min && (max == 0 || count <= max)) {
+		return;
 	}
-}
 
-void Parser::assertArgs(const Directive& dir, size_t min, size_t max) {
-	size_t count = dir.args.size();
-	if (count < min || count > max) {
-		std::string rangeStr;
-		if (min == max) {
-			rangeStr =
-			    Utils::toString(min) + (min == 1 ? " argument" : " arguments");
-		} else if (max == min + 1) {
-			rangeStr = Utils::toString(min) + " or " + Utils::toString(max) +
-			           " arguments";
-		} else {
-			rangeStr = Utils::toString(min) + " to " + Utils::toString(max) +
-			           " arguments";
-		}
-		throw std::runtime_error("Directive '" + dir.name + "' requires " +
-		                         rangeStr + " on line " +
-		                         Utils::toString(dir.line));
+	std::string expected;
+	if (max == 0) {
+		expected = "at least " + Utils::toString(min);
+	} else if (min == max) {
+		expected = Utils::toString(min);
+	} else {
+		expected = Utils::toString(min) + " to " + Utils::toString(max);
 	}
-}
-
-void Parser::assertMinArgs(const Directive& dir, size_t min) {
-	if (dir.args.size() < min) {
-		throw std::runtime_error("Directive '" + dir.name +
-		                         "' requires at least " + Utils::toString(min) +
-		                         (min == 1 ? " argument" : " arguments") +
-		                         " on line " + Utils::toString(dir.line));
-	}
+	throw std::runtime_error("Directive '" + dir.name + "' requires " + expected +
+	                         (min == 1 && max <= 1 ? " argument" : " arguments"));
 }

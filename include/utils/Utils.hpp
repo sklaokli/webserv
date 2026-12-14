@@ -1,15 +1,3 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Utils.hpp                                          :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/13 02:57:55 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 20:50:00 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #ifndef UTILS_HPP
 #define UTILS_HPP
 
@@ -31,6 +19,7 @@ public:
 	static std::string join(
 	    const std::vector<std::string>&, const std::string&);
 	static int toInt(const std::string&);
+	static size_t parseSize(const std::string&);
 
 private:
 	Utils();

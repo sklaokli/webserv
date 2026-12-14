@@ -1,19 +1,8 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   ServerConfig.hpp                                   :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/16 00:20:00 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 21:44:00 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #ifndef SERVERCONFIG_HPP
 #define SERVERCONFIG_HPP
 
 #include "config/LocationConfig.hpp"
+#include <cstddef>
 #include <map>
 #include <string>
 #include <vector>
@@ -33,11 +22,6 @@ public:
 	};
 
 	ServerConfig();
-	ServerConfig(const ServerConfig&);
-	ServerConfig& operator=(const ServerConfig&);
-	~ServerConfig();
-
-	void dump(size_t = 0) const;
 
 	const std::string& getHost() const;
 	int getPort() const;
@@ -48,17 +32,14 @@ public:
 	const std::string& getIndex() const;
 	const ErrorPageMap& getErrorPages() const;
 	const std::vector<LocationConfig>& getLocations() const;
-	std::vector<LocationConfig>& getLocations();
 	bool isDefault() const;
 
 	void setHost(const std::string&);
 	void setPort(int);
-	void setServerNames(const std::vector<std::string>&);
 	void addServerName(const std::string&);
 	void setClientMaxBodySize(size_t);
 	void setRoot(const std::string&);
 	void setIndex(const std::string&);
-	void setErrorPages(const ErrorPageMap&);
 	void addErrorPage(int, const std::string&);
 	void addLocation(const LocationConfig&);
 	void setDefault(bool);

@@ -1,18 +1,7 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   LocationConfig.hpp                                 :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/16 00:20:00 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 21:44:00 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #ifndef LOCATIONCONFIG_HPP
 #define LOCATIONCONFIG_HPP
 
+#include <cstddef>
 #include <map>
 #include <string>
 #include <vector>
@@ -29,15 +18,11 @@ public:
 
 	LocationConfig();
 	explicit LocationConfig(const std::string&);
-	LocationConfig(const LocationConfig&);
-	LocationConfig& operator=(const LocationConfig&);
-	~LocationConfig();
-
-	void dump(size_t = 0) const;
 
 	const std::string& getPath() const;
 	const std::vector<std::string>& getAllowedMethods() const;
 	const std::string& getRoot() const;
+	const std::string& getAlias() const;
 	const std::string& getIndex() const;
 	bool getAutoindex() const;
 	int getRedirectCode() const;
@@ -47,10 +32,9 @@ public:
 	const CgiMap& getCgiExt() const;
 	size_t getClientMaxBodySize() const;
 
-	void setPath(const std::string&);
-	void setAllowedMethods(const std::vector<std::string>&);
 	void addAllowedMethod(const std::string&);
 	void setRoot(const std::string&);
+	void setAlias(const std::string&);
 	void setIndex(const std::string&);
 	void setAutoindex(bool);
 	void setRedirect(int, const std::string&);
@@ -68,6 +52,7 @@ private:
 	std::string _path;
 	std::vector<std::string> _allowedMethods;
 	std::string _root;
+	std::string _alias;
 	std::string _index;
 	bool _autoindex;
 	int _redirectCode;

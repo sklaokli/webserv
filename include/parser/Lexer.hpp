@@ -1,38 +1,16 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Lexer.hpp                                          :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/16 00:32:00 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 21:05:00 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #ifndef LEXER_HPP
 #define LEXER_HPP
 
+#include "parser/Token.hpp"
 #include <string>
 #include <vector>
 
-struct Token {
-	std::string value;
-	size_t line;
-
-	Token();
-	Token(const std::string&, size_t);
-};
-
 class Lexer {
 public:
-	static std::vector<Token> tokenize(const std::string&);
+	static std::vector<Token> tokenize(const std::string& text);
 
 private:
 	Lexer();
-	Lexer(const Lexer&);
-	Lexer& operator=(const Lexer&);
-	~Lexer();
 };
 
 #endif

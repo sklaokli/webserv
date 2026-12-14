@@ -1,89 +1,90 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Lexer.cpp                                          :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/16 00:32:00 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 21:05:00 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #include "parser/Lexer.hpp"
-#include "utils/Logger.hpp"
 #include "utils/Utils.hpp"
 #include <cctype>
+#include <stdexcept>
 
-Token::Token() : value(""), line(0) {}
-
-Token::Token(const std::string& val, size_t l) : value(val), line(l) {}
-
-Lexer::Lexer() {}
-
-Lexer::Lexer(const Lexer& other) {
-	(void)other;
+static std::runtime_error parseError(
+    size_t line, size_t column, const std::string& message) {
+	return std::runtime_error("Configuration error at " + Utils::toString(line) +
+	                          ":" + Utils::toString(column) + ": " + message);
 }
 
-Lexer& Lexer::operator=(const Lexer& other) {
-	(void)other;
-	return *this;
+static bool isValueBoundary(char character) {
+	return std::isspace(static_cast<unsigned char>(character)) ||
+	       character == '#' || character == '{' || character == '}' ||
+	       character == ';';
 }
 
-Lexer::~Lexer() {}
-
-static void flushToken(
-    std::vector<Token>& tokens, std::string& current, size_t line) {
-	if (!current.empty()) {
-		tokens.push_back(Token(current, line));
-		current.clear();
+static std::string readQuotedValue(
+    const std::string& text, size_t& position, size_t& line, size_t& lineStart) {
+	const size_t startLine = line;
+	const size_t startColumn = position - lineStart + 1;
+	const char quote = text[position++];
+	std::string value;
+	while (position < text.size()) {
+		char character = text[position++];
+		if (character == '\0') {
+			throw parseError(line, position - lineStart, "Invalid null byte");
+		}
+		if (character == quote) {
+			if (position < text.size() && !isValueBoundary(text[position])) {
+				throw parseError(line, position - lineStart + 1,
+				                 "Expected a separator after quoted value");
+			}
+			return value;
+		}
+		if (character == '\\' && position < text.size() &&
+		    (text[position] == quote || text[position] == '\\')) {
+			character = text[position++];
+		}
+		if (character == '\n') {
+			++line;
+			lineStart = position;
+		}
+		value += character;
 	}
+	throw parseError(startLine, startColumn, "Unterminated quoted value");
 }
 
-std::vector<Token> Lexer::tokenize(const std::string& content) {
+std::vector<Token> Lexer::tokenize(const std::string& text) {
 	std::vector<Token> tokens;
-	std::string current;
-	bool inComment = false;
 	size_t line = 1;
-
-	for (size_t i = 0; i < content.length(); ++i) {
-		char c = content[i];
-
-		if (inComment) {
-			if (c == '\n') {
-				inComment = false;
-				++line;
+	size_t lineStart = 0;
+	size_t position = 0;
+	while (position < text.size()) {
+		const char character = text[position];
+		const size_t column = position - lineStart + 1;
+		if (character == '#') {
+			while (position < text.size() && text[position] != '\n') {
+				++position;
 			}
-			continue;
-		}
-
-		if (c == '#') {
-			inComment = true;
-			flushToken(tokens, current, line);
-			continue;
-		}
-
-		if (c == '{' || c == '}' || c == ';') {
-			flushToken(tokens, current, line);
-			tokens.push_back(Token(std::string(1, c), line));
-			continue;
-		}
-
-		if (std::isspace(static_cast<unsigned char>(c))) {
-			flushToken(tokens, current, line);
-			if (c == '\n') {
+		} else if (std::isspace(static_cast<unsigned char>(character))) {
+			if (character == '\n') {
 				++line;
+				lineStart = position + 1;
 			}
-			continue;
+			++position;
+		} else if (character == '{' || character == '}' || character == ';') {
+			Token::Kind kind = Token::SEMICOLON;
+			if (character == '{') kind = Token::OPEN_BRACE;
+			if (character == '}') kind = Token::CLOSE_BRACE;
+			tokens.push_back(Token(kind, std::string(1, character), line, column));
+			++position;
+		} else if (character == '"' || character == '\'') {
+			const size_t startLine = line;
+			const std::string value = readQuotedValue(text, position, line, lineStart);
+			tokens.push_back(Token(Token::QUOTED, value, startLine, column));
+		} else {
+			const size_t start = position;
+			do {
+				if (text[position] == '\0') {
+					throw parseError(line, position - lineStart + 1, "Invalid null byte");
+				}
+				++position;
+			} while (position < text.size() && !isValueBoundary(text[position]));
+			tokens.push_back(
+			    Token(Token::WORD, text.substr(start, position - start), line, column));
 		}
-
-		current += c;
 	}
-
-	flushToken(tokens, current, line);
-
-	Logger::debug(
-	    "Tokenized " + Utils::toString(tokens.size()) + " tokens across " +
-	    Utils::toString(line) + " lines");
 	return tokens;
 }

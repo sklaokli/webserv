@@ -1,18 +1,7 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Utils.cpp                                          :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/13 02:59:34 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 20:50:00 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #include "utils/Utils.hpp"
 #include <cctype>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <sys/stat.h>
@@ -75,6 +64,42 @@ int Utils::toInt(const std::string& str) {
 		throw std::runtime_error("Invalid integer: '" + str + "'");
 	}
 	return value;
+}
+
+size_t Utils::parseSize(const std::string& value) {
+	if (value.empty()) {
+		throw std::runtime_error("Empty size string");
+	}
+	size_t end = value.size();
+	size_t multiplier = 1;
+	const char suffix = value[end - 1];
+	if (suffix == 'k' || suffix == 'K') {
+		multiplier = 1024;
+		--end;
+	} else if (suffix == 'm' || suffix == 'M') {
+		multiplier = 1024 * 1024;
+		--end;
+	} else if (suffix == 'g' || suffix == 'G') {
+		multiplier = 1024 * 1024 * 1024;
+		--end;
+	}
+	if (end == 0) {
+		throw std::runtime_error("Invalid size: '" + value + "'");
+	}
+
+	const size_t maximum = std::numeric_limits<size_t>::max() / multiplier;
+	size_t size = 0;
+	for (size_t i = 0; i < end; ++i) {
+		if (value[i] < '0' || value[i] > '9') {
+			throw std::runtime_error("Invalid character in size: '" + value + "'");
+		}
+		const size_t digit = static_cast<size_t>(value[i] - '0');
+		if (size > maximum / 10 || (size == maximum / 10 && digit > maximum % 10)) {
+			throw std::runtime_error("Size value causes integer overflow: '" + value + "'");
+		}
+		size = size * 10 + digit;
+	}
+	return size * multiplier;
 }
 
 Utils::Utils() {}
