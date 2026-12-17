@@ -19,12 +19,13 @@ make -j re        # clean rebuild (parallel-safe)
 ## Usage
 
 ```sh
-./webserv [-d | --debug] [config_path]
+./webserv [-d | --debug] [-t | --test] [config_path]
 ```
 
 - `config_path` defaults to `conf/default.conf`.
 - `-d` / `--debug` enables debug logging (dumps the parsed server and location configuration).
-- Passing unknown flags, duplicate `-d`/`--debug`, or more than one config path exits with status `1`.
+- `-t` / `--test` validates the configuration and exits `0` without starting the server.
+- Passing unknown flags, duplicate options, or more than one config path exits with status `1`.
 
 ## Tests
 

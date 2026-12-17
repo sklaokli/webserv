@@ -11,12 +11,15 @@ std::string Utils::readFile(const std::string& path) {
 	if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
 		throw std::runtime_error("Path is a directory: " + path);
 	}
-	std::ifstream file(path.c_str());
+	std::ifstream file(path.c_str(), std::ios::binary);
 	if (!file.is_open()) {
 		throw std::runtime_error("Unable to open file: " + path);
 	}
 	std::ostringstream ss;
 	ss << file.rdbuf();
+	if (file.bad() || ss.bad()) {
+		throw std::runtime_error("Unable to read file: " + path);
+	}
 	return ss.str();
 }
 

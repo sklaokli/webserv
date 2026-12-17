@@ -40,10 +40,10 @@ void Logger::log(Level level, const std::string& message) {
 			break;
 	}
 
-	time_t now = time(NULL);
-	struct tm* t = localtime(&now);
+	std::time_t now = std::time(NULL);
+	std::tm* t = std::localtime(&now);
 	char buffer[32];
-	strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", t);
+	std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", t);
 
 	std::ostream& out = (level == ERROR) ? std::cerr : std::cout;
 

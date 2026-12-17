@@ -4,8 +4,10 @@
 #include <exception>
 #include <string>
 
-static bool parseArgs(int argc, char** argv, std::string& filePath) {
+static bool parseArgs(
+    int argc, char** argv, std::string& filePath, bool& testOnly) {
 	filePath = "conf/default.conf";
+	testOnly = false;
 	bool configSet = false;
 	bool debugSet = false;
 
@@ -18,6 +20,12 @@ static bool parseArgs(int argc, char** argv, std::string& filePath) {
 			}
 			Logger::setLogLevel(Logger::DEBUG);
 			debugSet = true;
+		} else if (arg == "--test" || arg == "-t") {
+			if (testOnly) {
+				Logger::error("Duplicate option '" + arg + "'");
+				return false;
+			}
+			testOnly = true;
 		} else if (!arg.empty() && arg[0] == '-') {
 			Logger::error("Unknown option '" + arg + "'");
 			return false;
@@ -34,7 +42,8 @@ static bool parseArgs(int argc, char** argv, std::string& filePath) {
 
 int main(int argc, char** argv) {
 	std::string filePath;
-	if (!parseArgs(argc, argv, filePath)) return 1;
+	bool testOnly = false;
+	if (!parseArgs(argc, argv, filePath, testOnly)) return 1;
 
 	Logger::info("Starting webserv...");
 	try {
@@ -44,6 +53,7 @@ int main(int argc, char** argv) {
 		Logger::info("Loaded " + Utils::toString(config.getServers().size()) +
 		             " virtual server(s)");
 		config.dump();
+		if (testOnly) return 0;
 
 		// Server webserv(config);
 		// webserv.run();
