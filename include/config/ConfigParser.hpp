@@ -61,28 +61,26 @@ private:
 	std::vector<Block> parseBlocks();
 
 	static std::vector<Token> tokenize(const std::string&);
-	static std::string readQuotedValue(
-	    const std::string&, std::size_t&, std::size_t&, std::size_t&);
+	static std::string readQuotedValue(const std::string&, std::size_t&,
+	                                   std::size_t&, std::size_t&);
 	static bool isValueBoundary(char);
-	static std::runtime_error configError(
-	    std::size_t, std::size_t, const std::string&);
+	static std::runtime_error configError(std::size_t, std::size_t,
+	                                      const std::string&);
 
 	static std::vector<ServerConfig> buildServers(const std::vector<Block>&);
 	static ServerConfig buildServer(const Block&);
 	static LocationConfig buildLocation(const Block&, const ServerConfig&);
 
-	static void applyServerDirective(const Directive&,
-	                                 ServerConfig&,
+	static void applyServerDirective(const Directive&, ServerConfig&,
 	                                 std::set<std::string>&,
-	                                 std::set<std::string>&,
-	                                 std::string&,
+	                                 std::set<std::string>&, std::string&,
 	                                 std::string&);
-	static void applyLocationDirective(
-	    const Directive&, LocationConfig&, std::set<std::string>&);
+	static void applyLocationDirective(const Directive&, LocationConfig&,
+	                                   std::set<std::string>&);
 
 	static void applyListen(const Directive&, ServerConfig&, std::string&);
-	static void applyServerName(
-	    const Directive&, ServerConfig&, std::set<std::string>&);
+	static void applyServerName(const Directive&, ServerConfig&,
+	                            std::set<std::string>&);
 	static void applyErrorPage(const Directive&, ServerConfig&);
 	static void applyAllowMethods(const Directive&, LocationConfig&);
 	static void applyReturn(const Directive&, LocationConfig&);
@@ -94,8 +92,8 @@ private:
 	static void requireUnique(const std::string&, std::set<std::string>&);
 	static void requireArgs(const Directive&, std::size_t, std::size_t);
 	static void requireNonEmpty(const std::string&, const std::string&);
-	static const std::string& requireNonEmptyArg(
-	    const Directive&, const std::string&);
+	static const std::string& requireNonEmptyArg(const Directive&,
+	                                             const std::string&);
 
 	static bool isValidMethod(const std::string&);
 };

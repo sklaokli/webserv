@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+
+if [ -z "${CLANG_FORMAT:-}" ]; then
+  if [ -x ".venv/bin/clang-format" ]; then
+    CLANG_FORMAT=".venv/bin/clang-format"
+  else
+    CLANG_FORMAT="clang-format"
+  fi
+fi
+
+files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(cpp|hpp)$' || true)
+if [ -z "$files" ]; then
+  exit 0
+fi
+
+if ! command -v "$CLANG_FORMAT" >/dev/null 2>&1; then
+  printf '[WARN] %s not found; skipping format check (CI will enforce it on PRs).\n' "$CLANG_FORMAT" >&2
+  exit 0
+fi
+
+status=0
+while IFS= read -r file; do
+  if ! "$CLANG_FORMAT" --dry-run --Werror "$file"; then
+    status=1
+  fi
+done <<EOF
+$files
+EOF
+
+if [ "$status" -ne 0 ]; then
+  printf "[ERROR] Formatting check failed. Run 'make format' and re-stage.\n" >&2
+  exit 1
+fi

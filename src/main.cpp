@@ -4,8 +4,8 @@
 #include <exception>
 #include <string>
 
-static bool parseArgs(
-    int argc, char** argv, std::string& filePath, bool& testOnly) {
+static bool parseArgs(int argc, char** argv, std::string& filePath,
+                      bool& testOnly) {
 	filePath = "conf/default.conf";
 	testOnly = false;
 	bool configSet = false;

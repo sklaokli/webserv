@@ -14,6 +14,9 @@ make DEBUG=1      # build with -g3 -fsanitize=address,undefined
 make clean        # remove build/
 make fclean       # remove build/ and ./webserv
 make -j re        # clean rebuild (parallel-safe)
+make setup        # enable git hooks and install clang-format into .venv/
+make format       # autoformat all .cpp/.hpp files with clang-format
+make format-check # verify formatting without modifying files
 ```
 
 ## Usage
@@ -100,7 +103,8 @@ All non-repeatable directives reject duplicates within the same block.
 - **C++98:** compiled with `-Wall -Wextra -Werror -std=c++98 -pedantic`.
 - **Classes & headers:** classes only (no namespaces), `struct`/`class` definitions in headers only, no inline method bodies in headers (except templates), no free functions in class `.cpp` files, and `std::size_t` with `<cstddef>`.
 - **Non-instantiable classes:** declare all four special member functions `private` without definitions (e.g. `Utils`, `Logger`).
-- **Commits:** Conventional Commits (`<type>(<scope>): <subject>`). Enable the repo hook with:
+- **Formatting:** defined in `.clang-format` and `.editorconfig` (pinned to `clang-format==18.1.8` in `.venv/` and CI). `make setup` installs it locally into `.venv/` (gitignored, no `sudo`), or override the binary with `CLANG_FORMAT=... make format`.
+- **Hooks & commits:** enable `.githooks/` (`pre-commit` checks staged `.cpp`/`.hpp` files when `clang-format` is installed; `commit-msg` enforces Conventional Commits) once after cloning:
   ```sh
-  git config core.hooksPath .githooks
+  make setup
   ```

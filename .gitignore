@@ -28,6 +28,7 @@ www/uploads/*
 !www/uploads/.gitkeep
 
 # Testing & Python Caches
+.venv/
 __pycache__/
 *.py[cod]
 *$py.class

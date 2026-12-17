@@ -36,8 +36,8 @@ std::string Utils::normalizePath(const std::string& path) {
 	return res;
 }
 
-std::string Utils::join(
-    const std::vector<std::string>& vec, const std::string& delim) {
+std::string Utils::join(const std::vector<std::string>& vec,
+                        const std::string& delim) {
 	std::string res;
 	for (std::vector<std::string>::const_iterator it = vec.begin();
 	     it != vec.end(); ++it) {
