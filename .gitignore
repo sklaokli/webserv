@@ -1,4 +1,5 @@
 # Compiled Objects & Dependencies
+build/
 *.o
 *.obj
 *.d

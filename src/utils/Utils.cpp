@@ -1,17 +1,6 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Utils.cpp                                          :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/13 02:59:34 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 20:50:00 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #include "utils/Utils.hpp"
 #include <cctype>
+#include <cstddef>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -34,7 +23,7 @@ std::string Utils::readFile(const std::string& path) {
 std::string Utils::normalizePath(const std::string& path) {
 	if (path.empty()) return "/";
 	std::string res;
-	for (size_t i = 0; i < path.length(); ++i) {
+	for (std::size_t i = 0; i < path.length(); ++i) {
 		if (path[i] == '/' && !res.empty() && res[res.length() - 1] == '/')
 			continue;
 		res += path[i];
@@ -59,7 +48,7 @@ int Utils::toInt(const std::string& str) {
 	if (str.empty()) {
 		throw std::runtime_error("Empty integer string");
 	}
-	for (size_t i = 0; i < str.length(); ++i) {
+	for (std::size_t i = 0; i < str.length(); ++i) {
 		if (i == 0 && (str[i] == '+' || str[i] == '-')) {
 			if (str.length() == 1)
 				throw std::runtime_error("Invalid integer: '" + str + "'");
@@ -76,16 +65,3 @@ int Utils::toInt(const std::string& str) {
 	}
 	return value;
 }
-
-Utils::Utils() {}
-
-Utils::Utils(const Utils& other) {
-	(void)other;
-}
-
-Utils& Utils::operator=(const Utils& other) {
-	(void)other;
-	return *this;
-}
-
-Utils::~Utils() {}

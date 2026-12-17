@@ -1,55 +1,42 @@
-# **************************************************************************** #
-#                                                                              #
-#                                                         :::      ::::::::    #
-#    Makefile                                           :+:      :+:    :+:    #
-#                                                     +:+ +:+         +:+      #
-#    By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+         #
-#                                                 +#+#+#+#+#+   +#+            #
-#    Created: 2026/06/24 06:39:09 by sklaokli          #+#    #+#              #
-#    Updated: 2026/09/16 00:55:42 by sklaokli         ###   ########.fr        #
-#                                                                              #
-# **************************************************************************** #
-
 NAME		:=	webserv
 
 SRC_DIR		:=	src
-OBJ_DIR		:=	bin
+OBJ_DIR		:=	build
 INC_DIR		:=	include
 
 SRC_MAIN	:=	main.cpp
 
 SRC_CONFIG	:=	Config.cpp \
+				ConfigParser.cpp \
 				ServerConfig.cpp \
 				LocationConfig.cpp
-
-SRC_PARSER	:=	Lexer.cpp \
-				Parser.cpp
 
 SRC_UTILS	:=	Logger.cpp \
 				Utils.cpp
 
 SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
 				$(addprefix $(SRC_DIR)/config/, $(SRC_CONFIG)) \
-				$(addprefix $(SRC_DIR)/parser/, $(SRC_PARSER)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
 
 OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 DEP			:=	$(OBJ:%.o=%.d)
 
 CXX			:=	c++
-CXXFLAGS	+=	-Wall -Wextra -Werror
-CXXFLAGS	+=	-std=c++98 -pedantic
-CXXFLAGS	+=	-MMD -MP
-CXXFLAGS	+=	-I$(INC_DIR)
+CXXFLAGS	:=	-Wall -Wextra -Werror -std=c++98 -pedantic
+CPPFLAGS	:=	-I$(INC_DIR) -MMD -MP
+
+ifeq ($(DEBUG), 1)
+CXXFLAGS	+=	-g3 -fsanitize=address,undefined
+endif
 
 all: $(NAME)
 
 $(NAME): $(OBJ)
-	$(CXX) $(CXXFLAGS) $(OBJ) -o $(NAME)
+	$(CXX) $(CXXFLAGS) $(OBJ) -o $@
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 clean:
 	rm -rf $(OBJ_DIR)
@@ -57,8 +44,14 @@ clean:
 fclean: clean
 	rm -f $(NAME)
 
-re: fclean all
+re: fclean
+	$(MAKE) all
+
+test: test-config
+
+test-config: $(NAME)
+	sh tests/config/test.sh ./$(NAME)
 
 -include $(DEP)
 
-.PHONY: all clean fclean re
+.PHONY: all clean fclean re test test-config

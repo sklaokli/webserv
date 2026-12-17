@@ -1,41 +1,13 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   LocationConfig.cpp                                 :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: sklaokli <sklaokli@student.42.fr>          +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/09/16 00:20:00 by sklaokli          #+#    #+#             */
-/*   Updated: 2026/10/20 21:44:00 by sklaokli         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #include "config/LocationConfig.hpp"
-#include "utils/Logger.hpp"
 #include "utils/Utils.hpp"
 #include <algorithm>
-
-const int LocationConfig::StatusCodes::MIN;
-const int LocationConfig::StatusCodes::MAX;
-const int LocationConfig::StatusCodes::DEFAULT;
-
-LocationConfig::LocationConfig()
-    : _path("")
-    , _allowedMethods()
-    , _root("")
-    , _index("")
-    , _autoindex(false)
-    , _redirectCode(0)
-    , _redirectUrl("")
-    , _uploadEnable(false)
-    , _uploadStore("")
-    , _cgiExt()
-    , _clientMaxBodySize(0) {}
+#include <cstddef>
 
 LocationConfig::LocationConfig(const std::string& path)
     : _path(Utils::normalizePath(path))
     , _allowedMethods()
     , _root("")
+    , _alias("")
     , _index("")
     , _autoindex(false)
     , _redirectCode(0)
@@ -44,38 +16,6 @@ LocationConfig::LocationConfig(const std::string& path)
     , _uploadStore("")
     , _cgiExt()
     , _clientMaxBodySize(0) {}
-
-LocationConfig::LocationConfig(const LocationConfig& other)
-    : _path(other._path)
-    , _allowedMethods(other._allowedMethods)
-    , _root(other._root)
-    , _index(other._index)
-    , _autoindex(other._autoindex)
-    , _redirectCode(other._redirectCode)
-    , _redirectUrl(other._redirectUrl)
-    , _uploadEnable(other._uploadEnable)
-    , _uploadStore(other._uploadStore)
-    , _cgiExt(other._cgiExt)
-    , _clientMaxBodySize(other._clientMaxBodySize) {}
-
-LocationConfig& LocationConfig::operator=(const LocationConfig& other) {
-	if (this != &other) {
-		_path = other._path;
-		_allowedMethods = other._allowedMethods;
-		_root = other._root;
-		_index = other._index;
-		_autoindex = other._autoindex;
-		_redirectCode = other._redirectCode;
-		_redirectUrl = other._redirectUrl;
-		_uploadEnable = other._uploadEnable;
-		_uploadStore = other._uploadStore;
-		_cgiExt = other._cgiExt;
-		_clientMaxBodySize = other._clientMaxBodySize;
-	}
-	return *this;
-}
-
-LocationConfig::~LocationConfig() {}
 
 const std::string& LocationConfig::getPath() const {
 	return _path;
@@ -87,6 +27,10 @@ const std::vector<std::string>& LocationConfig::getAllowedMethods() const {
 
 const std::string& LocationConfig::getRoot() const {
 	return _root;
+}
+
+const std::string& LocationConfig::getAlias() const {
+	return _alias;
 }
 
 const std::string& LocationConfig::getIndex() const {
@@ -117,16 +61,8 @@ const LocationConfig::CgiMap& LocationConfig::getCgiExt() const {
 	return _cgiExt;
 }
 
-size_t LocationConfig::getClientMaxBodySize() const {
+std::size_t LocationConfig::getClientMaxBodySize() const {
 	return _clientMaxBodySize;
-}
-
-void LocationConfig::setPath(const std::string& path) {
-	_path = Utils::normalizePath(path);
-}
-
-void LocationConfig::setAllowedMethods(const std::vector<std::string>& methods) {
-	_allowedMethods = methods;
 }
 
 void LocationConfig::addAllowedMethod(const std::string& method) {
@@ -138,6 +74,10 @@ void LocationConfig::addAllowedMethod(const std::string& method) {
 
 void LocationConfig::setRoot(const std::string& root) {
 	_root = root;
+}
+
+void LocationConfig::setAlias(const std::string& alias) {
+	_alias = alias;
 }
 
 void LocationConfig::setIndex(const std::string& index) {
@@ -166,36 +106,8 @@ void LocationConfig::addCgiExt(
 	_cgiExt[ext] = handler;
 }
 
-void LocationConfig::setClientMaxBodySize(size_t size) {
+void LocationConfig::setClientMaxBodySize(std::size_t size) {
 	_clientMaxBodySize = size;
-}
-
-void LocationConfig::dump(size_t serverBodySize) const {
-	Logger::debug("    Location: " + _path);
-	std::string methods = Utils::join(_allowedMethods, ", ");
-	Logger::debug("      Allowed Methods: [" + methods + "]");
-	Logger::debug("      Root: " + _root);
-	Logger::debug("      Index: " + _index);
-	Logger::debug("      Autoindex: " + std::string(_autoindex ? "on" : "off"));
-	if ((serverBodySize == 0 && _clientMaxBodySize != 0) ||
-	    (serverBodySize != 0 && _clientMaxBodySize != serverBodySize)) {
-		Logger::debug("      Client Max Body Size: " +
-		              Utils::toString(_clientMaxBodySize) + " bytes");
-	}
-	if (hasRedirect()) {
-		Logger::debug("      Redirect: " + Utils::toString(_redirectCode) +
-		              " -> " + _redirectUrl);
-	}
-	if (_uploadEnable) {
-		Logger::debug("      Upload: enabled (store: " + _uploadStore + ")");
-	}
-	if (!_cgiExt.empty()) {
-		Logger::debug("      CGI Handlers:");
-		for (CgiMap::const_iterator it = _cgiExt.begin(); it != _cgiExt.end();
-		     ++it) {
-			Logger::debug("        " + it->first + " -> " + it->second);
-		}
-	}
 }
 
 bool LocationConfig::isMethodAllowed(const std::string& method) const {
@@ -220,4 +132,8 @@ std::string LocationConfig::getCgiHandler(const std::string& ext) const {
 		return it->second;
 	}
 	return "";
+}
+
+bool LocationConfig::isValidRedirectCode(int code) {
+	return code >= MIN_REDIRECT_CODE && code <= MAX_REDIRECT_CODE;
 }
