@@ -1,1 +1,105 @@
-#webserv
+# webserv
+
+A 42 School HTTP server written in C++98.
+
+> **Status:** Configuration loading, parsing, and validation are implemented. The network/HTTP server loop is not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
+
+## Build
+
+Requires a C++98-compatible compiler (`c++`) and GNU Make. Object and dependency files are generated in `build/`.
+
+```sh
+make              # build ./webserv
+make DEBUG=1      # build with -g3 -fsanitize=address,undefined
+make clean        # remove build/
+make fclean       # remove build/ and ./webserv
+make -j re        # clean rebuild (parallel-safe)
+```
+
+## Usage
+
+```sh
+./webserv [-d | --debug] [config_path]
+```
+
+- `config_path` defaults to `conf/default.conf`.
+- `-d` / `--debug` enables debug logging (dumps the parsed server and location configuration).
+- Passing unknown flags, duplicate `-d`/`--debug`, or more than one config path exits with status `1`.
+
+## Tests
+
+```sh
+make test                                  # run active test suites
+make test-config                           # run config tests (compact output)
+sh tests/config/test.sh --details ./webserv  # run config tests with full output
+```
+
+## Configuration
+
+Nginx-style syntax with `server { ... }` blocks, nested `location <path> { ... }` blocks, `;`-terminated directives, `#` line comments, and single/double-quoted values (`\\` and matching-quote escapes supported). Null bytes and unescaped quotes inside unquoted words are rejected, and all syntax and validation errors report `line:column`.
+
+The first `server` block declared for each `host:port` endpoint is marked as the default server. Only one unnamed `server` block is allowed per endpoint.
+
+### `server` directives
+
+| Directive | Default | Notes |
+| --- | --- | --- |
+| `listen <[host:]port>` | `8080` | Port `1`–`65535`. `:port` defaults host to `127.0.0.1`. |
+| `host <address>` | `127.0.0.1` | `localhost` or IPv4. Must match `listen` host if both are set. |
+| `server_name <name...>` | *(none)* | Repeatable. Names must be non-empty and unique per endpoint. |
+| `client_max_body_size <size>` | `1048576` | Non-negative integer with optional `K`, `M`, or `G` suffix. |
+| `root <path>` | `./www` | Non-empty. |
+| `index <file>` | `index.html` | Non-empty. |
+| `error_page <code...> <uri>` | *(none)* | Repeatable. Codes `300`–`599`; non-empty URI. |
+
+### `location <path>` directives
+
+`<path>` must start with `/`, is normalized, and must be unique within its `server` block. Directives may appear in any order relative to `server` directives; omitted inheritable values are resolved against the enclosing `server`.
+
+| Directive | Default / Inheritance | Notes |
+| --- | --- | --- |
+| `allow_methods <method...>` | `GET` | Allowed values: `GET`, `POST`, `DELETE`, `HEAD`, `PUT`. |
+| `root <path>` | Inherits `server` | Mutually exclusive with `alias`. Non-empty. |
+| `alias <path>` | *(none)* | Mutually exclusive with `root` (does not inherit `server` `root`). Non-empty. |
+| `index <file>` | Inherits `server` | Non-empty. |
+| `autoindex <on\|off>` | `off` | |
+| `client_max_body_size <size>` | Inherits `server` | Same `K`/`M`/`G` syntax as `server`. |
+| `return [code] <url>` | *(none)* | Status `300`–`399` (default `302`). Non-empty URL. |
+| `upload_enable <on\|off>` | `off` | |
+| `upload_store <path>` | *(none)* | Required and non-empty when `upload_enable` is `on`. |
+| `cgi_ext <ext> <handler>` | *(none)* | Repeatable. Leading `.` added if omitted; unique extension per location; non-empty extension and handler. |
+
+All non-repeatable directives reject duplicates within the same block.
+
+## Project Structure
+
+```text
+.
+├── Makefile
+├── conf/
+│   ├── default.conf
+│   └── eval.conf
+├── include/
+│   ├── config/          # Config, ConfigParser, ServerConfig, LocationConfig
+│   └── utils/           # Logger, Utils
+├── src/
+│   ├── main.cpp
+│   ├── config/
+│   └── utils/
+├── tests/
+│   ├── config/          # test.sh, valid/, invalid/
+│   ├── http/            # test.sh (stub), requests/, www/
+│   └── network/         # test.sh (stub)
+└── .githooks/
+    └── commit-msg       # Conventional Commits check
+```
+
+## Conventions
+
+- **C++98:** compiled with `-Wall -Wextra -Werror -std=c++98 -pedantic`.
+- **Classes & headers:** classes only (no namespaces), `struct`/`class` definitions in headers only, no inline method bodies in headers (except templates), no free functions in class `.cpp` files, and `std::size_t` with `<cstddef>`.
+- **Non-instantiable classes:** declare all four special member functions `private` without definitions (e.g. `Utils`, `Logger`).
+- **Commits:** Conventional Commits (`<type>(<scope>): <subject>`). Enable the repo hook with:
+  ```sh
+  git config core.hooksPath .githooks
+  ```

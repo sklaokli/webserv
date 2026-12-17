@@ -1,7 +1,7 @@
 NAME		:=	webserv
 
 SRC_DIR		:=	src
-OBJ_DIR		:=	bin
+OBJ_DIR		:=	build
 INC_DIR		:=	include
 
 SRC_MAIN	:=	main.cpp
@@ -22,19 +22,21 @@ OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 DEP			:=	$(OBJ:%.o=%.d)
 
 CXX			:=	c++
-CXXFLAGS	+=	-Wall -Wextra -Werror
-CXXFLAGS	+=	-std=c++98 -pedantic
-CXXFLAGS	+=	-MMD -MP
-CXXFLAGS	+=	-I$(INC_DIR)
+CXXFLAGS	:=	-Wall -Wextra -Werror -std=c++98 -pedantic
+CPPFLAGS	:=	-I$(INC_DIR) -MMD -MP
+
+ifeq ($(DEBUG), 1)
+CXXFLAGS	+=	-g3 -fsanitize=address,undefined
+endif
 
 all: $(NAME)
 
 $(NAME): $(OBJ)
-	$(CXX) $(CXXFLAGS) $(OBJ) -o $(NAME)
+	$(CXX) $(CXXFLAGS) $(OBJ) -o $@
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 clean:
 	rm -rf $(OBJ_DIR)
@@ -42,11 +44,14 @@ clean:
 fclean: clean
 	rm -f $(NAME)
 
-re: fclean all
+re: fclean
+	$(MAKE) all
+
+test: test-config
 
 test-config: $(NAME)
-	sh tests/test_config.sh ./$(NAME)
+	sh tests/config/test.sh ./$(NAME)
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test-config
+.PHONY: all clean fclean re test test-config
