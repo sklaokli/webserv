@@ -1,131 +1,113 @@
-#include "config/Config.hpp"
-#include "parser/Parser.hpp"
-#include "utils/Logger.hpp"
-#include "utils/Utils.hpp"
-#include <map>
-#include <set>
-#include <stdexcept>
+#include "Config.hpp"
+#include <algorithm>
 
-Config::Config(const std::string& path) : _path(path), _servers() {}
-
-Config Config::load(const std::string& path) {
-	const std::string content = Utils::readFile(path);
-	if (content.empty()) {
-		throw std::runtime_error("Configuration file is empty: " + path);
-	}
-	Config config(path);
-	try {
-		config._servers = Parser::parse(content);
-		config.validate();
-	} catch (const std::runtime_error& error) {
-		throw std::runtime_error(path + ": " + error.what());
-	}
-	return config;
+LocationConfig::LocationConfig()
+    : path("/")
+    , root("")
+    , index("index.html")
+    , autoindex(false)
+    , redirect_code(0)
+    , redirect_url("")
+    , upload_enable(false)
+    , upload_store("")
+    , client_max_body_size(0) {
+	allowed_methods.insert("GET");
+	allowed_methods.insert("POST");
+	allowed_methods.insert("DELETE");
 }
 
-void Config::validate() {
-	if (_servers.empty()) {
-		throw std::runtime_error("No server blocks found");
-	}
-
-	typedef std::set<std::string> Names;
-	std::map<std::string, Names> namesByEndpoint;
-	std::set<std::string> unnamedEndpoints;
-	for (size_t i = 0; i < _servers.size(); ++i) {
-		ServerConfig& server = _servers[i];
-		const std::string endpoint = server.getEndpoint();
-		std::pair<std::map<std::string, Names>::iterator, bool> entry =
-		    namesByEndpoint.insert(std::make_pair(endpoint, Names()));
-		server.setDefault(entry.second);
-
-		const std::vector<std::string>& names = server.getServerNames();
-		if (names.empty() && !unnamedEndpoints.insert(endpoint).second) {
-			throw std::runtime_error("Duplicate unnamed server on " + endpoint);
-		}
-		for (size_t n = 0; n < names.size(); ++n) {
-			if (!entry.first->second.insert(names[n]).second) {
-				throw std::runtime_error("Duplicate server_name '" + names[n] +
-				                         "' on " + endpoint);
-			}
-		}
-
-		std::set<std::string> paths;
-		const std::vector<LocationConfig>& locations = server.getLocations();
-		for (size_t n = 0; n < locations.size(); ++n) {
-			const LocationConfig& location = locations[n];
-			const std::string& path = location.getPath();
-			if (!paths.insert(path).second) {
-				throw std::runtime_error("Duplicate location path '" + path +
-				                         "' in server " + endpoint);
-			}
-			if (location.getUploadEnable() && location.getUploadStore().empty()) {
-				throw std::runtime_error("Missing upload_store in location '" +
-				                         path + "' on " + endpoint);
-			}
-		}
-	}
+bool LocationConfig::isMethodAllowed(const std::string& method) const {
+	if (allowed_methods.empty()) return true;
+	return allowed_methods.find(method) != allowed_methods.end();
 }
 
-const std::string& Config::getPath() const {
-	return _path;
+bool LocationConfig::hasCgiExtension(const std::string& ext) const {
+	return cgi_handlers.find(ext) != cgi_handlers.end();
+}
+
+std::string LocationConfig::getCgiInterpreter(const std::string& ext) const {
+	std::map<std::string, std::string>::const_iterator it =
+	    cgi_handlers.find(ext);
+	if (it != cgi_handlers.end()) return it->second;
+	return "";
+}
+
+ServerConfig::ServerConfig()
+    : host("0.0.0.0")
+    , port(8080)
+    , client_max_body_size(10 * 1024 * 1024)
+    ,  // 10MB default
+    root("./www")
+    , index("index.html") {}
+
+bool ServerConfig::hasServerName(const std::string& name) const {
+	for (size_t i = 0; i < server_names.size(); ++i) {
+		if (server_names[i] == name) return true;
+	}
+	return false;
+}
+
+const LocationConfig* ServerConfig::findLocation(const std::string& uri) const {
+	const LocationConfig* bestMatch = NULL;
+	size_t longestMatchLen = 0;
+
+	for (size_t i = 0; i < locations.size(); ++i) {
+		const std::string& locPath = locations[i].path;
+
+		bool isMatch = false;
+		if (locPath == "/" && uri[0] == '/') {
+			isMatch = true;
+		} else if (uri == locPath) {
+			isMatch = true;
+		} else if (uri.find(locPath) == 0) {
+			// Ensure prefix match is at boundary: either locPath ends with '/'
+			// or uri has '/' right after locPath
+			if (locPath[locPath.length() - 1] == '/' ||
+			    uri[locPath.length()] == '/') {
+				isMatch = true;
+			}
+		}
+
+		if (isMatch && locPath.length() > longestMatchLen) {
+			longestMatchLen = locPath.length();
+			bestMatch = &locations[i];
+		}
+	}
+
+	return bestMatch;
+}
+
+std::string ServerConfig::getErrorPage(int statusCode) const {
+	std::map<int, std::string>::const_iterator it =
+	    error_pages.find(statusCode);
+	if (it != error_pages.end()) return it->second;
+	return "";
+}
+
+Config::Config() {}
+Config::~Config() {}
+
+void Config::addServer(const ServerConfig& server) {
+	m_servers.push_back(server);
 }
 
 const std::vector<ServerConfig>& Config::getServers() const {
-	return _servers;
+	return m_servers;
 }
 
-static void dumpLocation(const LocationConfig& location) {
-	Logger::debug("    Location: " + location.getPath());
-	Logger::debug("      Methods: " +
-	              Utils::join(location.getAllowedMethods(), ", "));
-	Logger::debug("      Root: " + location.getRoot());
-	if (!location.getAlias().empty()) {
-		Logger::debug("      Alias: " + location.getAlias());
-	}
-	Logger::debug("      Index: " + location.getIndex());
-	Logger::debug("      Autoindex: " +
-	              std::string(location.getAutoindex() ? "on" : "off"));
-	Logger::debug("      Maximum body size: " +
-	              Utils::toString(location.getClientMaxBodySize()) + " bytes");
-	if (location.hasRedirect()) {
-		Logger::debug("      Redirect: " +
-		              Utils::toString(location.getRedirectCode()) + " -> " +
-		              location.getRedirectUrl());
-	}
-	if (location.getUploadEnable()) {
-		Logger::debug("      Upload store: " + location.getUploadStore());
-	}
-	const LocationConfig::CgiMap& handlers = location.getCgiExt();
-	for (LocationConfig::CgiMap::const_iterator it = handlers.begin();
-	     it != handlers.end(); ++it) {
-		Logger::debug("      CGI: " + it->first + " -> " + it->second);
-	}
-}
+const ServerConfig* Config::findServer(
+    const std::string& host, int port, const std::string& serverName) const {
+	const ServerConfig* defaultForPort = NULL;
 
-void Config::dump() const {
-	Logger::debug("Configuration: " + _path);
-	Logger::debug("Total virtual servers: " + Utils::toString(_servers.size()));
-	for (size_t i = 0; i < _servers.size(); ++i) {
-		const ServerConfig& server = _servers[i];
-		Logger::debug("[Server " + Utils::toString(i) + "] " +
-		              server.getEndpoint() +
-		              (server.isDefault() ? " (default)" : ""));
-		Logger::debug("  Names: " + Utils::join(server.getServerNames(), ", "));
-		Logger::debug("  Root: " + server.getRoot());
-		Logger::debug("  Index: " + server.getIndex());
-		Logger::debug("  Maximum body size: " +
-		              Utils::toString(server.getClientMaxBodySize()) + " bytes");
-
-		const ServerConfig::ErrorPageMap& pages = server.getErrorPages();
-		for (ServerConfig::ErrorPageMap::const_iterator it = pages.begin();
-		     it != pages.end(); ++it) {
-			Logger::debug("  Error page " + Utils::toString(it->first) + ": " +
-			              it->second);
-		}
-
-		const std::vector<LocationConfig>& locations = server.getLocations();
-		for (size_t j = 0; j < locations.size(); ++j) {
-			dumpLocation(locations[j]);
+	for (size_t i = 0; i < m_servers.size(); ++i) {
+		if (m_servers[i].port == port &&
+		    (m_servers[i].host == host || m_servers[i].host == "0.0.0.0" ||
+		        host == "0.0.0.0")) {
+			if (!defaultForPort) defaultForPort = &m_servers[i];
+			if (!serverName.empty() && m_servers[i].hasServerName(serverName))
+				return &m_servers[i];
 		}
 	}
+
+	return defaultForPort;
 }

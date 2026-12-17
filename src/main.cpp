@@ -1,61 +1,57 @@
-#include "config/Config.hpp"
-#include "utils/Logger.hpp"
-#include "utils/Utils.hpp"
-#include <exception>
-#include <string>
+#include "ConfigParser.hpp"
+#include "Logger.hpp"
+#include "Server.hpp"
+#include "Utils.hpp"
+#include <csignal>
+#include <cstdlib>
+#include <iostream>
 
-static bool parseArgs(int argc, char** argv, std::string& filePath) {
-	filePath = "conf/default.conf";
-	bool configSet = false;
-	bool debugSet = false;
+static Server* g_server = NULL;
 
-	for (int i = 1; i < argc; ++i) {
-		std::string arg = argv[i];
-		if (arg == "--debug" || arg == "-d") {
-			if (debugSet) {
-				Logger::error("Duplicate option '" + arg + "'");
-				return false;
-			}
-			Logger::setLogLevel(Logger::DEBUG);
-			debugSet = true;
-		} else if (!arg.empty() && arg[0] == '-') {
-			Logger::error("Unknown option '" + arg + "'");
-			return false;
-		} else if (!configSet) {
-			filePath = arg;
-			configSet = true;
-		} else {
-			Logger::error("Too many arguments");
-			return false;
-		}
+static void handleSignal(int signum) {
+	(void)signum;
+	std::cout << "\n";
+	Logger::info("Shutting down webserv...");
+	if (g_server) {
+		g_server->stop();
 	}
-	return true;
 }
 
 int main(int argc, char** argv) {
-	std::string filePath;
-	if (!parseArgs(argc, argv, filePath)) return 1;
+	std::string configPath = "conf/default.conf";
+	if (argc > 2) {
+		std::cerr << "Usage: " << argv[0] << " [configuration_file]"
+		          << std::endl;
+		return 1;
+	} else if (argc == 2) {
+		configPath = argv[1];
+	}
 
-	Logger::info("Starting webserv...");
+	// Ignore SIGPIPE so writing to closed client/pipe doesn't crash the server!
+	signal(SIGPIPE, SIG_IGN);
+	signal(SIGINT, handleSignal);
+	signal(SIGTERM, handleSignal);
+
 	try {
-		Logger::info("Loading configuration...");
-		const Config config = Config::load(filePath);
-		Logger::info("Loaded configuration: " + config.getPath());
-		Logger::info("Loaded " + Utils::toString(config.getServers().size()) +
-		             " virtual server(s)");
-		config.dump();
+		Logger::info("Loading configuration: " + configPath);
+		ConfigParser parser;
+		Config config = parser.parse(configPath);
 
-		// Server webserv(config);
-		// webserv.run();
+		Server server(config);
+		g_server = &server;
+
+		if (!server.init()) {
+			Logger::error("Failed to initialize server");
+			return 1;
+		}
+
+		server.run();
+		g_server = NULL;
 
 	} catch (const std::exception& e) {
-		Logger::error(e.what());
-		return 1;
-	} catch (...) {
-		Logger::error("Unknown crash occurred");
+		Logger::error("Fatal error: " + std::string(e.what()));
 		return 1;
 	}
 
-	Logger::info("Stopping webserv...");
 	return 0;
 }

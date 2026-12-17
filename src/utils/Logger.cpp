@@ -1,80 +1,61 @@
-#include "utils/Logger.hpp"
+#include "Logger.hpp"
 #include <ctime>
-#include <iostream>
+#include <iomanip>
 
-#define RESET "\033[0m"
-#define RED "\033[31m"
-#define GREEN "\033[32m"
-#define YELLOW "\033[33m"
-#define BLUE "\033[34m"
-#define MAGENTA "\033[35m"
-#define CYAN "\033[36m"
-#define WHITE "\033[37m"
+LogLevel Logger::s_currentLevel = LOG_INFO;
 
-Logger::Level Logger::_currentLevel = Logger::INFO;
-
-void Logger::setLogLevel(Level level) {
-	_currentLevel = level;
+void Logger::setLogLevel(LogLevel level) {
+	s_currentLevel = level;
 }
 
-void Logger::log(Level level, const std::string& message) {
-	if (level < _currentLevel) return;
+void Logger::log(LogLevel level, const std::string& message) {
+	if (level < s_currentLevel) return;
 
-	const char* color = WHITE;
-	const char* tag = "LOG";
+	time_t now = time(NULL);
+	struct tm* t = localtime(&now);
+	char timeBuf[32];
+	strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M:%S", t);
+
+	const char* color = "";
+	const char* reset = "\033[0m";
+	const char* tag = "INFO";
 
 	switch (level) {
-		case DEBUG:
-			color = CYAN;
+		case LOG_DEBUG:
+			color = "\033[36m";  // Cyan
 			tag = "DEBUG";
 			break;
-		case INFO:
-			color = GREEN;
+		case LOG_INFO:
+			color = "\033[32m";  // Green
 			tag = "INFO";
 			break;
-		case WARNING:
-			color = YELLOW;
+		case LOG_WARNING:
+			color = "\033[33m";  // Yellow
 			tag = "WARN";
 			break;
-		case ERROR:
-			color = RED;
+		case LOG_ERROR:
+			color = "\033[31m";  // Red
 			tag = "ERROR";
 			break;
 	}
 
-	time_t now = time(NULL);
-	struct tm* t = localtime(&now);
-	char time[32];
-	strftime(time, sizeof(time), "%Y-%m-%d %H:%M:%S", t);
-
-	std::ostream& out = (level == ERROR) ? std::cerr : std::cout;
-
-	out << "[" << time << "] " << color << "[" << tag << "]" << RESET << " "
+	std::ostream& out = (level == LOG_ERROR) ? std::cerr : std::cout;
+	out << "[" << timeBuf << "] " << color << "[" << tag << "] " << reset
 	    << message << std::endl;
 }
 
 void Logger::debug(const std::string& message) {
-	log(DEBUG, message);
+	log(LOG_DEBUG, message);
 }
 
 void Logger::info(const std::string& message) {
-	log(INFO, message);
+	log(LOG_INFO, message);
 }
 
 void Logger::warning(const std::string& message) {
-	log(WARNING, message);
+	log(LOG_WARNING, message);
 }
 
 void Logger::error(const std::string& message) {
-	log(ERROR, message);
+	log(LOG_ERROR, message);
 }
-
-Logger::Logger() {}
-
-Logger::Logger(const Logger&) {}
-
-Logger& Logger::operator=(const Logger&) {
-	return *this;
-}
-
-Logger::~Logger() {}
