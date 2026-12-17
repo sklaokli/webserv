@@ -14,4 +14,5 @@ BreakConstructorInitializers: BeforeComma
 ConstructorInitializerAllOnOneLineOrOnePerLine: true
 AllowShortIfStatementsOnASingleLine: WithoutElse
 AllowShortFunctionsOnASingleLine: Empty
+FixNamespaceComments: false
 SortIncludes: CaseInsensitive

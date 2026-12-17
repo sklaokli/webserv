@@ -3,24 +3,15 @@
 
 #include <string>
 
-class Logger {
-public:
-	enum Level { DEBUG, INFO, WARNING, ERROR };
+namespace Logger {
+enum Level { DEBUG, INFO, WARNING, ERROR };
 
-	static void setLogLevel(Level);
-	static void log(Level, const std::string&);
-	static void debug(const std::string&);
-	static void info(const std::string&);
-	static void warning(const std::string&);
-	static void error(const std::string&);
-
-private:
-	Logger();
-	Logger(const Logger&);
-	Logger& operator=(const Logger&);
-	~Logger();
-
-	static Level _currentLevel;
-};
+void setLogLevel(Level);
+void log(Level, const std::string&);
+void debug(const std::string&);
+void info(const std::string&);
+void warning(const std::string&);
+void error(const std::string&);
+}
 
 #endif

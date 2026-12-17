@@ -114,8 +114,7 @@ All non-repeatable directives reject duplicates within the same block.
 
 - **C++98:** compiled with `-Wall -Wextra -Werror -std=c++98 -pedantic`.
 - **Allowed functions (subject v24.1):** use `epoll_create(1)` instead of `epoll_create1`, `std::remove()` (`<cstdio>`) instead of `unlink()`, `getaddrinfo()` instead of `inet_addr()`/`inet_pton()`, and `signal()` instead of `sigaction()`.
-- **Classes & headers:** classes only (no namespaces), `struct`/`class` definitions in headers only, no inline method bodies in headers (except templates), no free functions in class `.cpp` files, and `std::size_t` with `<cstddef>`.
-- **Non-instantiable classes:** declare all four special member functions `private` without definitions (e.g. `Utils`, `Logger`).
+- **Classes, namespaces & headers:** use `namespace` for stateless utility modules (`Utils`, `Logger`) and `class` for stateful types; keep `struct`/`class` definitions in headers only, no inline method bodies in headers (except templates), and `std::size_t` with `<cstddef>`.
 - **Formatting:** defined in `.clang-format` and `.editorconfig` (pinned to `clang-format==18.1.8` in `.venv/` and CI). `make setup` installs it locally into `.venv/` (gitignored, no `sudo`), or override the binary with `CLANG_FORMAT=... make format`.
 - **Hooks & commits:** enable `.githooks/` (`pre-commit` checks staged `.cpp`/`.hpp` files when `clang-format` is installed; `commit-msg` enforces Conventional Commits) once after cloning:
   ```sh
