@@ -1,7 +1,6 @@
 #ifndef UTILS_HPP
 #define UTILS_HPP
 
-#include <cstddef>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -19,7 +18,6 @@ public:
 	static std::string join(
 	    const std::vector<std::string>&, const std::string&);
 	static int toInt(const std::string&);
-	static size_t parseSize(const std::string&);
 
 private:
 	Utils();

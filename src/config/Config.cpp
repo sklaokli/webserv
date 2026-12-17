@@ -1,8 +1,8 @@
 #include "config/Config.hpp"
-#include "parser/Parser.hpp"
+#include "config/ConfigParser.hpp"
 #include "utils/Logger.hpp"
 #include "utils/Utils.hpp"
-#include <map>
+#include <cstddef>
 #include <set>
 #include <stdexcept>
 
@@ -15,54 +15,20 @@ Config Config::load(const std::string& path) {
 	}
 	Config config(path);
 	try {
-		config._servers = Parser::parse(content);
-		config.validate();
+		config._servers = ConfigParser::parse(content);
+		config.markDefaultServers();
 	} catch (const std::runtime_error& error) {
 		throw std::runtime_error(path + ": " + error.what());
 	}
 	return config;
 }
 
-void Config::validate() {
-	if (_servers.empty()) {
-		throw std::runtime_error("No server blocks found");
-	}
-
-	typedef std::set<std::string> Names;
-	std::map<std::string, Names> namesByEndpoint;
-	std::set<std::string> unnamedEndpoints;
-	for (size_t i = 0; i < _servers.size(); ++i) {
-		ServerConfig& server = _servers[i];
-		const std::string endpoint = server.getEndpoint();
-		std::pair<std::map<std::string, Names>::iterator, bool> entry =
-		    namesByEndpoint.insert(std::make_pair(endpoint, Names()));
-		server.setDefault(entry.second);
-
-		const std::vector<std::string>& names = server.getServerNames();
-		if (names.empty() && !unnamedEndpoints.insert(endpoint).second) {
-			throw std::runtime_error("Duplicate unnamed server on " + endpoint);
-		}
-		for (size_t n = 0; n < names.size(); ++n) {
-			if (!entry.first->second.insert(names[n]).second) {
-				throw std::runtime_error("Duplicate server_name '" + names[n] +
-				                         "' on " + endpoint);
-			}
-		}
-
-		std::set<std::string> paths;
-		const std::vector<LocationConfig>& locations = server.getLocations();
-		for (size_t n = 0; n < locations.size(); ++n) {
-			const LocationConfig& location = locations[n];
-			const std::string& path = location.getPath();
-			if (!paths.insert(path).second) {
-				throw std::runtime_error("Duplicate location path '" + path +
-				                         "' in server " + endpoint);
-			}
-			if (location.getUploadEnable() && location.getUploadStore().empty()) {
-				throw std::runtime_error("Missing upload_store in location '" +
-				                         path + "' on " + endpoint);
-			}
-		}
+void Config::markDefaultServers() {
+	std::set<std::string> seenEndpoints;
+	for (std::size_t i = 0; i < _servers.size(); ++i) {
+		const bool isFirst =
+		    seenEndpoints.insert(_servers[i].getEndpoint()).second;
+		_servers[i].setDefault(isFirst);
 	}
 }
 
@@ -74,11 +40,13 @@ const std::vector<ServerConfig>& Config::getServers() const {
 	return _servers;
 }
 
-static void dumpLocation(const LocationConfig& location) {
+void Config::dumpLocation(const LocationConfig& location) {
 	Logger::debug("    Location: " + location.getPath());
 	Logger::debug("      Methods: " +
 	              Utils::join(location.getAllowedMethods(), ", "));
-	Logger::debug("      Root: " + location.getRoot());
+	if (!location.getRoot().empty()) {
+		Logger::debug("      Root: " + location.getRoot());
+	}
 	if (!location.getAlias().empty()) {
 		Logger::debug("      Alias: " + location.getAlias());
 	}
@@ -105,7 +73,7 @@ static void dumpLocation(const LocationConfig& location) {
 void Config::dump() const {
 	Logger::debug("Configuration: " + _path);
 	Logger::debug("Total virtual servers: " + Utils::toString(_servers.size()));
-	for (size_t i = 0; i < _servers.size(); ++i) {
+	for (std::size_t i = 0; i < _servers.size(); ++i) {
 		const ServerConfig& server = _servers[i];
 		Logger::debug("[Server " + Utils::toString(i) + "] " +
 		              server.getEndpoint() +
@@ -124,7 +92,7 @@ void Config::dump() const {
 		}
 
 		const std::vector<LocationConfig>& locations = server.getLocations();
-		for (size_t j = 0; j < locations.size(); ++j) {
+		for (std::size_t j = 0; j < locations.size(); ++j) {
 			dumpLocation(locations[j]);
 		}
 	}

@@ -9,14 +9,8 @@
 class LocationConfig {
 public:
 	typedef std::map<std::string, std::string> CgiMap;
+	enum { DEFAULT_REDIRECT_CODE = 302 };
 
-	struct StatusCodes {
-		static const int MIN = 300;
-		static const int MAX = 399;
-		static const int DEFAULT = 302;
-	};
-
-	LocationConfig();
 	explicit LocationConfig(const std::string&);
 
 	const std::string& getPath() const;
@@ -30,7 +24,7 @@ public:
 	bool getUploadEnable() const;
 	const std::string& getUploadStore() const;
 	const CgiMap& getCgiExt() const;
-	size_t getClientMaxBodySize() const;
+	std::size_t getClientMaxBodySize() const;
 
 	void addAllowedMethod(const std::string&);
 	void setRoot(const std::string&);
@@ -41,14 +35,18 @@ public:
 	void setUploadEnable(bool);
 	void setUploadStore(const std::string&);
 	void addCgiExt(const std::string&, const std::string&);
-	void setClientMaxBodySize(size_t);
+	void setClientMaxBodySize(std::size_t);
 
 	bool isMethodAllowed(const std::string&) const;
 	bool hasRedirect() const;
 	bool hasCgi(const std::string&) const;
 	std::string getCgiHandler(const std::string&) const;
 
+	static bool isValidRedirectCode(int);
+
 private:
+	enum { MIN_REDIRECT_CODE = 300, MAX_REDIRECT_CODE = 399 };
+
 	std::string _path;
 	std::vector<std::string> _allowedMethods;
 	std::string _root;
@@ -60,7 +58,7 @@ private:
 	bool _uploadEnable;
 	std::string _uploadStore;
 	CgiMap _cgiExt;
-	size_t _clientMaxBodySize;
+	std::size_t _clientMaxBodySize;
 };
 
 #endif

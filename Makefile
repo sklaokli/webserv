@@ -7,18 +7,15 @@ INC_DIR		:=	include
 SRC_MAIN	:=	main.cpp
 
 SRC_CONFIG	:=	Config.cpp \
+				ConfigParser.cpp \
 				ServerConfig.cpp \
 				LocationConfig.cpp
-
-SRC_PARSER	:=	Lexer.cpp \
-				Parser.cpp
 
 SRC_UTILS	:=	Logger.cpp \
 				Utils.cpp
 
 SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
 				$(addprefix $(SRC_DIR)/config/, $(SRC_CONFIG)) \
-				$(addprefix $(SRC_DIR)/parser/, $(SRC_PARSER)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
 
 OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)

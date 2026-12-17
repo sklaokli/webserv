@@ -2,11 +2,6 @@
 #include "utils/Utils.hpp"
 #include <cstddef>
 
-const int ServerConfig::Ports::MIN;
-const int ServerConfig::Ports::MAX;
-const int ServerConfig::StatusCodes::MIN;
-const int ServerConfig::StatusCodes::MAX;
-
 ServerConfig::ServerConfig()
     : _host("127.0.0.1")
     , _port(8080)
@@ -34,7 +29,7 @@ const std::vector<std::string>& ServerConfig::getServerNames() const {
 	return _serverNames;
 }
 
-size_t ServerConfig::getClientMaxBodySize() const {
+std::size_t ServerConfig::getClientMaxBodySize() const {
 	return _clientMaxBodySize;
 }
 
@@ -74,7 +69,7 @@ void ServerConfig::addServerName(const std::string& name) {
 	_serverNames.push_back(name);
 }
 
-void ServerConfig::setClientMaxBodySize(size_t size) {
+void ServerConfig::setClientMaxBodySize(std::size_t size) {
 	_clientMaxBodySize = size;
 }
 
@@ -104,31 +99,29 @@ std::string ServerConfig::getErrorPage(int code) const {
 
 const LocationConfig* ServerConfig::findLocation(const std::string& uri) const {
 	const LocationConfig* bestMatch = NULL;
-	size_t longestMatchLen = 0;
-	std::string normUri = Utils::normalizePath(uri);
+	std::size_t longestMatchLen = 0;
+	const std::string normUri = Utils::normalizePath(uri);
 
 	for (std::vector<LocationConfig>::const_iterator it = _locations.begin();
 	     it != _locations.end(); ++it) {
-		std::string normLoc = it->getPath();
-		if (normUri == normLoc) {
-			if (normLoc.length() >= longestMatchLen) {
-				longestMatchLen = normLoc.length();
-				bestMatch = &(*it);
-			}
-		} else if (normLoc == "/") {
-			if (1 >= longestMatchLen) {
-				longestMatchLen = 1;
-				bestMatch = &(*it);
-			}
-		} else if (normUri.find(normLoc) == 0) {
-			if (normUri.length() > normLoc.length() &&
-			    normUri[normLoc.length()] == '/') {
-				if (normLoc.length() >= longestMatchLen) {
-					longestMatchLen = normLoc.length();
-					bestMatch = &(*it);
-				}
-			}
+		const std::string& normLoc = it->getPath();
+		const bool matches =
+		    normUri == normLoc || normLoc == "/" ||
+		    (!normLoc.empty() && normUri.length() > normLoc.length() &&
+		     normUri[normLoc.length()] == '/' &&
+		     normUri.compare(0, normLoc.length(), normLoc) == 0);
+		if (matches && normLoc.length() >= longestMatchLen) {
+			longestMatchLen = normLoc.length();
+			bestMatch = &(*it);
 		}
 	}
 	return bestMatch;
+}
+
+bool ServerConfig::isValidPort(int port) {
+	return port >= MIN_PORT && port <= MAX_PORT;
+}
+
+bool ServerConfig::isValidErrorCode(int code) {
+	return code >= MIN_ERROR_CODE && code <= MAX_ERROR_CODE;
 }

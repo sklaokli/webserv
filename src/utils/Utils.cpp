@@ -1,7 +1,7 @@
 #include "utils/Utils.hpp"
 #include <cctype>
+#include <cstddef>
 #include <fstream>
-#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <sys/stat.h>
@@ -23,7 +23,7 @@ std::string Utils::readFile(const std::string& path) {
 std::string Utils::normalizePath(const std::string& path) {
 	if (path.empty()) return "/";
 	std::string res;
-	for (size_t i = 0; i < path.length(); ++i) {
+	for (std::size_t i = 0; i < path.length(); ++i) {
 		if (path[i] == '/' && !res.empty() && res[res.length() - 1] == '/')
 			continue;
 		res += path[i];
@@ -48,7 +48,7 @@ int Utils::toInt(const std::string& str) {
 	if (str.empty()) {
 		throw std::runtime_error("Empty integer string");
 	}
-	for (size_t i = 0; i < str.length(); ++i) {
+	for (std::size_t i = 0; i < str.length(); ++i) {
 		if (i == 0 && (str[i] == '+' || str[i] == '-')) {
 			if (str.length() == 1)
 				throw std::runtime_error("Invalid integer: '" + str + "'");
@@ -65,52 +65,3 @@ int Utils::toInt(const std::string& str) {
 	}
 	return value;
 }
-
-size_t Utils::parseSize(const std::string& value) {
-	if (value.empty()) {
-		throw std::runtime_error("Empty size string");
-	}
-	size_t end = value.size();
-	size_t multiplier = 1;
-	const char suffix = value[end - 1];
-	if (suffix == 'k' || suffix == 'K') {
-		multiplier = 1024;
-		--end;
-	} else if (suffix == 'm' || suffix == 'M') {
-		multiplier = 1024 * 1024;
-		--end;
-	} else if (suffix == 'g' || suffix == 'G') {
-		multiplier = 1024 * 1024 * 1024;
-		--end;
-	}
-	if (end == 0) {
-		throw std::runtime_error("Invalid size: '" + value + "'");
-	}
-
-	const size_t maximum = std::numeric_limits<size_t>::max() / multiplier;
-	size_t size = 0;
-	for (size_t i = 0; i < end; ++i) {
-		if (value[i] < '0' || value[i] > '9') {
-			throw std::runtime_error("Invalid character in size: '" + value + "'");
-		}
-		const size_t digit = static_cast<size_t>(value[i] - '0');
-		if (size > maximum / 10 || (size == maximum / 10 && digit > maximum % 10)) {
-			throw std::runtime_error("Size value causes integer overflow: '" + value + "'");
-		}
-		size = size * 10 + digit;
-	}
-	return size * multiplier;
-}
-
-Utils::Utils() {}
-
-Utils::Utils(const Utils& other) {
-	(void)other;
-}
-
-Utils& Utils::operator=(const Utils& other) {
-	(void)other;
-	return *this;
-}
-
-Utils::~Utils() {}

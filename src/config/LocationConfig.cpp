@@ -1,24 +1,7 @@
 #include "config/LocationConfig.hpp"
 #include "utils/Utils.hpp"
 #include <algorithm>
-
-const int LocationConfig::StatusCodes::MIN;
-const int LocationConfig::StatusCodes::MAX;
-const int LocationConfig::StatusCodes::DEFAULT;
-
-LocationConfig::LocationConfig()
-    : _path("")
-    , _allowedMethods()
-    , _root("")
-    , _alias("")
-    , _index("")
-    , _autoindex(false)
-    , _redirectCode(0)
-    , _redirectUrl("")
-    , _uploadEnable(false)
-    , _uploadStore("")
-    , _cgiExt()
-    , _clientMaxBodySize(0) {}
+#include <cstddef>
 
 LocationConfig::LocationConfig(const std::string& path)
     : _path(Utils::normalizePath(path))
@@ -78,7 +61,7 @@ const LocationConfig::CgiMap& LocationConfig::getCgiExt() const {
 	return _cgiExt;
 }
 
-size_t LocationConfig::getClientMaxBodySize() const {
+std::size_t LocationConfig::getClientMaxBodySize() const {
 	return _clientMaxBodySize;
 }
 
@@ -123,7 +106,7 @@ void LocationConfig::addCgiExt(
 	_cgiExt[ext] = handler;
 }
 
-void LocationConfig::setClientMaxBodySize(size_t size) {
+void LocationConfig::setClientMaxBodySize(std::size_t size) {
 	_clientMaxBodySize = size;
 }
 
@@ -149,4 +132,8 @@ std::string LocationConfig::getCgiHandler(const std::string& ext) const {
 		return it->second;
 	}
 	return "";
+}
+
+bool LocationConfig::isValidRedirectCode(int code) {
+	return code >= MIN_REDIRECT_CODE && code <= MAX_REDIRECT_CODE;
 }

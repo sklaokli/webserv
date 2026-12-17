@@ -1,6 +1,7 @@
 #ifndef CONFIG_HPP
 #define CONFIG_HPP
 
+#include "config/LocationConfig.hpp"
 #include "config/ServerConfig.hpp"
 #include <string>
 #include <vector>
@@ -15,7 +16,8 @@ public:
 
 private:
 	explicit Config(const std::string& path);
-	void validate();
+	void markDefaultServers();
+	static void dumpLocation(const LocationConfig&);
 
 	std::string _path;
 	std::vector<ServerConfig> _servers;
