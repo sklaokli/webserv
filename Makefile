@@ -18,10 +18,24 @@ SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
 				$(addprefix $(SRC_DIR)/config/, $(SRC_CONFIG)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
 
+HDR_CONFIG	:=	Config.hpp \
+				ConfigParser.hpp \
+				ServerConfig.hpp \
+				LocationConfig.hpp
+
+HDR_UTILS	:=	Logger.hpp \
+				Utils.hpp
+
+HDR			:=	$(addprefix $(INC_DIR)/config/, $(HDR_CONFIG)) \
+				$(addprefix $(INC_DIR)/utils/, $(HDR_UTILS))
+
 OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 DEP			:=	$(OBJ:%.o=%.d)
 
-CXX			:=	c++
+CXX					:=	c++
+CLANG_FORMAT_VER	:=	18.1.8
+VENV_DIR			:=	.venv
+CLANG_FORMAT		?=	$(shell test -x $(VENV_DIR)/bin/clang-format && echo $(VENV_DIR)/bin/clang-format || echo clang-format)
 CXXFLAGS	:=	-Wall -Wextra -Werror -std=c++98 -pedantic
 CPPFLAGS	:=	-I$(INC_DIR) -MMD -MP
 
@@ -52,6 +66,25 @@ test: test-config
 test-config: $(NAME)
 	sh tests/config/test.sh ./$(NAME)
 
+setup:
+	git config core.hooksPath .githooks
+	@if [ ! -x "$(VENV_DIR)/bin/clang-format" ]; then \
+		(python3 -m venv "$(VENV_DIR)" 2>/dev/null || ( \
+			rm -rf "$(VENV_DIR)" && \
+			python3 -m venv --without-pip "$(VENV_DIR)" && \
+			curl -fsSL https://bootstrap.pypa.io/get-pip.py -o "$(VENV_DIR)/get-pip.py" && \
+			"$(VENV_DIR)/bin/python3" "$(VENV_DIR)/get-pip.py" && \
+			rm -f "$(VENV_DIR)/get-pip.py" \
+		)) && \
+		"$(VENV_DIR)/bin/pip" install "clang-format==$(CLANG_FORMAT_VER)"; \
+	fi
+
+format:
+	$(CLANG_FORMAT) -i $(SRC) $(HDR)
+
+format-check:
+	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR)
+
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config
+.PHONY: all clean fclean re test test-config setup format format-check

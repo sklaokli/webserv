@@ -56,9 +56,9 @@ void Config::dumpLocation(const LocationConfig& location) {
 	Logger::debug("      Maximum body size: " +
 	              Utils::toString(location.getClientMaxBodySize()) + " bytes");
 	if (location.hasRedirect()) {
-		Logger::debug("      Redirect: " +
-		              Utils::toString(location.getRedirectCode()) + " -> " +
-		              location.getRedirectUrl());
+		Logger::debug(
+		    "      Redirect: " + Utils::toString(location.getRedirectCode()) +
+		    " -> " + location.getRedirectUrl());
 	}
 	if (location.getUploadEnable()) {
 		Logger::debug("      Upload store: " + location.getUploadStore());
@@ -82,7 +82,8 @@ void Config::dump() const {
 		Logger::debug("  Root: " + server.getRoot());
 		Logger::debug("  Index: " + server.getIndex());
 		Logger::debug("  Maximum body size: " +
-		              Utils::toString(server.getClientMaxBodySize()) + " bytes");
+		              Utils::toString(server.getClientMaxBodySize()) +
+		              " bytes");
 
 		const ServerConfig::ErrorPageMap& pages = server.getErrorPages();
 		for (ServerConfig::ErrorPageMap::const_iterator it = pages.begin();

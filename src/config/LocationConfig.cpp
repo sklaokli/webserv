@@ -101,8 +101,8 @@ void LocationConfig::setUploadStore(const std::string& store) {
 	_uploadStore = store;
 }
 
-void LocationConfig::addCgiExt(
-    const std::string& ext, const std::string& handler) {
+void LocationConfig::addCgiExt(const std::string& ext,
+                               const std::string& handler) {
 	_cgiExt[ext] = handler;
 }
 
