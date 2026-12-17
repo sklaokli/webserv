@@ -88,13 +88,22 @@ expected_diagnostic() {
         servers_unnamed_same_endpoint.conf) printf '%s' 'Duplicate unnamed server' ;;
         endpoint_conflict_listen_first.conf|endpoint_conflict_host_first.conf) printf '%s' 'Conflicting addresses' ;;
         location_root_alias_conflict.conf) printf '%s' 'root and alias are mutually exclusive' ;;
+        cgi_ext_dot_only.conf) printf '%s' 'Empty CGI extension' ;;
         cgi_ext_duplicate.conf) printf '%s' "Duplicate CGI extension '.py'" ;;
+        cgi_ext_empty_handler.conf) printf '%s' 'Empty CGI handler' ;;
         root_duplicate.conf) printf '%s' "Duplicate directive 'root'" ;;
+        root_empty.conf) printf '%s' 'Empty root' ;;
         location_duplicate_trailing_slash.conf) printf '%s' "Duplicate location path '/uploads'" ;;
+        location_extra_arg.conf) printf '%s' "Expected '{', found '/b'" ;;
+        location_missing_path.conf) printf '%s' 'Missing location path' ;;
+        location_nested_block.conf) printf '%s' "Unexpected block 'location' in location" ;;
+        location_semicolon.conf) printf '%s' "Unknown directive 'location'" ;;
         server_name_duplicate_in_block.conf) printf '%s' "Duplicate server_name 'a'" ;;
+        file_comments_only.conf) printf '%s' 'No server blocks found' ;;
         file_empty.conf) printf '%s' 'Configuration file is empty' ;;
         upload_store_empty.conf|upload_store_missing.conf) printf '%s' 'Missing upload_store in location' ;;
         autoindex_invalid_value.conf) printf '%s' "Directive 'autoindex' must be 'on' or 'off'" ;;
+        error_page_empty_uri.conf) printf '%s' 'Empty error_page URI' ;;
         error_page_invalid_status.conf) printf '%s' "Invalid HTTP error code '700'" ;;
         host_invalid_ipv4.conf) printf '%s' "Invalid host '256.0.0.1'" ;;
         location_relative_path.conf) printf '%s' "Location path must start with '/'" ;;
@@ -102,12 +111,18 @@ expected_diagnostic() {
         listen_port_out_of_range.conf) printf '%s' "Invalid port '99999'" ;;
         listen_port_not_numeric.conf) printf '%s' "Invalid integer: 'abc'" ;;
         listen_port_zero.conf) printf '%s' "Invalid port '0'" ;;
+        return_empty_url.conf) printf '%s' 'Empty redirect URL' ;;
         return_invalid_status.conf) printf '%s' "Invalid redirect status code '404'" ;;
         listen_missing_argument.conf) printf '%s' "Directive 'listen' requires 1 argument" ;;
         client_max_body_size_overflow.conf) printf '%s' 'Size value causes integer overflow' ;;
+        syntax_null_in_comment.conf) printf '%s' 'Configuration error at 1:5: Invalid null byte' ;;
+        syntax_quote_in_word.conf) printf '%s' 'Unexpected quote in unquoted value' ;;
+        syntax_server_extra_arg.conf) printf '%s' "Expected '{', found 'foo'" ;;
+        syntax_server_semicolon.conf) printf '%s' "Expected '{', found ';'" ;;
         syntax_stray_closing_brace.conf) printf '%s' "Expected 'server', found '}'" ;;
         root_extra_argument.conf) printf '%s' "Directive 'root' requires 1 argument" ;;
         syntax_unclosed_block.conf) printf '%s' "Reached end of file while expecting '}'" ;;
+        syntax_unknown_block.conf) printf '%s' "Unknown block 'foo'" ;;
         syntax_unknown_directive.conf) printf '%s' "Unknown directive 'proxy_pass'" ;;
         syntax_unterminated_quote.conf) printf '%s' 'Configuration error at 2:8: Unterminated quoted value' ;;
     esac
@@ -145,7 +160,7 @@ run_fixture() {
         fi
         printf '  Checks\n'
     fi
-    if raw_output=$("$webserv" --debug "$file" 2>&1); then
+    if raw_output=$("$webserv" -t --debug "$file" 2>&1); then
         actual_exit=0
     else
         actual_exit=$?
@@ -160,6 +175,8 @@ run_fixture() {
                 diagnostic=$(printf '%s\n' "$raw_output" |
                     sed -n 's/^\[[^]]*\] .*\[ERROR\][^ ]* //p')
                 contains 'rejection reason' "$expected" "${diagnostic#"$file: "}"
+            else
+                report KO 'rejection reason' '<expected diagnostic entry>' '<missing>'
             fi
         else
             case $file in
