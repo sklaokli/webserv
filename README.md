@@ -1,10 +1,16 @@
+*This project has been created as part of the 42 curriculum by <login1>, <login2>.*
+
 # webserv
 
-A 42 School HTTP server written in C++98.
+## Description
 
-> **Status:** Configuration loading, parsing, and validation are implemented. The network/HTTP server loop is not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
+`webserv` is a non-blocking HTTP server written in C++98 (without external libraries) for the 42 School curriculum. Its goal is to implement core HTTP server mechanics — listening on multiple `interface:port` endpoints through a single `poll()` loop, serving static websites and directory listings, handling `GET`, `POST`, and `DELETE` requests (including file uploads and chunked bodies), routing via an NGINX-inspired configuration file, and executing CGI scripts.
 
-## Build
+> **Status:** Configuration loading, parsing, and validation are implemented and tested (`102` checks). The network, HTTP, and CGI layers are not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
+
+## Instructions
+
+### Build & Setup
 
 Requires a C++98-compatible compiler (`c++`) and GNU Make. Object and dependency files are generated in `build/`.
 
@@ -19,7 +25,7 @@ make format       # autoformat all .cpp/.hpp files with clang-format
 make format-check # verify formatting without modifying files
 ```
 
-## Usage
+### Usage
 
 ```sh
 ./webserv [-d | --debug] [-t | --test] [config_path]
@@ -30,7 +36,7 @@ make format-check # verify formatting without modifying files
 - `-t` / `--test` validates the configuration and exits `0` without starting the server.
 - Passing unknown flags, duplicate options, or more than one config path exits with status `1`.
 
-## Tests
+### Tests
 
 ```sh
 make test                                  # run active test suites
@@ -40,7 +46,7 @@ sh tests/config/test.sh --details ./webserv  # run config tests with full output
 
 ## Configuration
 
-Nginx-style syntax with `server { ... }` blocks, nested `location <path> { ... }` blocks, `;`-terminated directives, `#` line comments, and single/double-quoted values (`\\` and matching-quote escapes supported). Null bytes and unescaped quotes inside unquoted words are rejected, and all syntax and validation errors report `line:column`.
+Nginx-style syntax with `server { ... }` blocks, nested `location <path> { ... }` blocks, `;`-terminated directives, `#` line comments, and single/double-quoted values (`\\` and matching-quote escapes supported). Null bytes and unescaped quotes inside unquoted words are rejected, and syntax and block/directive validation errors report `line:column`.
 
 The first `server` block declared for each `host:port` endpoint is marked as the default server. Only one unnamed `server` block is allowed per endpoint.
 
@@ -94,8 +100,14 @@ All non-repeatable directives reject duplicates within the same block.
 │   ├── config/          # test.sh, valid/, invalid/
 │   ├── http/            # test.sh (stub), requests/, www/
 │   └── network/         # test.sh (stub)
+├── .clang-format
+├── .editorconfig
+├── .github/
+│   └── workflows/
+│       └── ci.yml       # commit, format, build, and sanitizer checks
 └── .githooks/
-    └── commit-msg       # Conventional Commits check
+    ├── commit-msg       # Conventional Commits check
+    └── pre-commit       # clang-format check on staged C++ files
 ```
 
 ## Conventions
@@ -108,3 +120,23 @@ All non-repeatable directives reject duplicates within the same block.
   ```sh
   make setup
   ```
+
+## Resources
+
+- [RFC 1945 — Hypertext Transfer Protocol (HTTP/1.0)](https://datatracker.ietf.org/doc/html/rfc1945)
+- [RFC 9110 — HTTP Semantics](https://datatracker.ietf.org/doc/html/rfc9110) and [RFC 9112 — HTTP/1.1](https://datatracker.ietf.org/doc/html/rfc9112)
+- [RFC 3875 — The Common Gateway Interface (CGI) Version 1.1](https://datatracker.ietf.org/doc/html/rfc3875)
+- [Beej's Guide to Network Programming](https://beej.us/guide/bgnet/)
+- [NGINX Documentation](https://nginx.org/en/docs/)
+- [cppreference (C++98)](https://en.cppreference.com/)
+
+### AI Usage
+
+AI assistance was used for design discussions, code review, refactoring, tooling, and documentation on the following parts of the project:
+
+- **Config & parser (`include/config/`, `src/config/`, `src/utils/`):** reviewing and consolidating the lexer/parser into `ConfigParser` (`Token -> Block -> ServerConfig`), naming cleanup, moving helpers to appropriate classes, and fixing parser edge cases.
+- **CLI & tests (`src/main.cpp`, `tests/`):** adding the `-t` / `--test` flag, reorganizing `tests/` into feature folders, and adding invalid config edge-case fixtures.
+- **Build, CI & formatting (`Makefile`, `.clang-format`, `.editorconfig`, `.githooks/pre-commit`, `.github/workflows/ci.yml`):** setting up project-local `clang-format==18.1.8`, pre-commit hooks, and GitHub Actions checks.
+- **Documentation (`README.md`):** drafting the initial documentation and aligning sections with the subject requirements.
+
+All AI-assisted changes were reviewed, compiled with `-Wall -Wextra -Werror -std=c++98 -pedantic`, and verified against the test suite before merging.
