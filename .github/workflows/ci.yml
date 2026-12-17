@@ -39,4 +39,4 @@ jobs:
       - name: Build and test
         run: make -j re && make test
       - name: Build and test (sanitizers)
-        run: make -j re DEBUG=1 && make test
+        run: make -j re DEBUG=1 && make test DEBUG=1

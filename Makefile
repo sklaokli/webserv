@@ -6,6 +6,8 @@ INC_DIR		:=	include
 
 SRC_MAIN	:=	main.cpp
 
+SRC_CGI		:=	CgiHandler.cpp
+
 SRC_CONFIG	:=	Config.cpp \
 				ConfigParser.cpp \
 				ServerConfig.cpp \
@@ -15,8 +17,11 @@ SRC_UTILS	:=	Logger.cpp \
 				Utils.cpp
 
 SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
+				$(addprefix $(SRC_DIR)/cgi/, $(SRC_CGI)) \
 				$(addprefix $(SRC_DIR)/config/, $(SRC_CONFIG)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
+
+HDR_CGI		:=	CgiHandler.hpp
 
 HDR_CONFIG	:=	Config.hpp \
 				ConfigParser.hpp \
@@ -26,7 +31,8 @@ HDR_CONFIG	:=	Config.hpp \
 HDR_UTILS	:=	Logger.hpp \
 				Utils.hpp
 
-HDR			:=	$(addprefix $(INC_DIR)/config/, $(HDR_CONFIG)) \
+HDR			:=	$(addprefix $(INC_DIR)/cgi/, $(HDR_CGI)) \
+				$(addprefix $(INC_DIR)/config/, $(HDR_CONFIG)) \
 				$(addprefix $(INC_DIR)/utils/, $(HDR_UTILS))
 
 OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
@@ -61,10 +67,14 @@ fclean: clean
 re: fclean
 	$(MAKE) all
 
-test: test-config
+test: test-config test-cgi
 
 test-config: $(NAME)
 	sh tests/config/test.sh ./$(NAME)
+
+test-cgi: $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o tests/cgi/test.cpp
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/cgi/test.cpp $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_cgi
+	./$(OBJ_DIR)/test_cgi
 
 setup:
 	git config core.hooksPath .githooks
@@ -80,11 +90,11 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR)
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/cgi/test.cpp
 
 format-check:
-	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR)
+	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR) tests/cgi/test.cpp
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config setup format format-check
+.PHONY: all clean fclean re test test-config test-cgi setup format format-check
