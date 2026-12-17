@@ -15,14 +15,14 @@ public:
 
 private:
 	struct Token {
-		enum Kind { WORD, QUOTED, OPEN_BRACE, CLOSE_BRACE, SEMICOLON };
+		enum Type { WORD, QUOTED, OPEN_BRACE, CLOSE_BRACE, SEMICOLON };
 
-		Kind kind;
+		Type type;
 		std::string value;
 		std::size_t line;
 		std::size_t column;
 
-		Token(Kind, const std::string&, std::size_t, std::size_t);
+		Token(Type, const std::string&, std::size_t, std::size_t);
 	};
 
 	struct Directive {
@@ -54,8 +54,8 @@ private:
 	ConfigParser& operator=(const ConfigParser&);
 	~ConfigParser();
 
-	bool isNext(Token::Kind) const;
-	const Token& expect(Token::Kind, const std::string&);
+	bool isNext(Token::Type) const;
+	const Token& expect(Token::Type, const std::string&);
 	std::vector<Token> readHeaderArgs();
 	Block parseBlock(const Token&, const std::vector<Token>&);
 	std::vector<Block> parseBlocks();
@@ -64,7 +64,7 @@ private:
 	static std::string readQuotedValue(
 	    const std::string&, std::size_t&, std::size_t&, std::size_t&);
 	static bool isValueBoundary(char);
-	static std::runtime_error makeError(
+	static std::runtime_error configError(
 	    std::size_t, std::size_t, const std::string&);
 
 	static std::vector<ServerConfig> buildServers(const std::vector<Block>&);

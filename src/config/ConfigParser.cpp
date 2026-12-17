@@ -5,8 +5,8 @@
 #include <map>
 
 ConfigParser::Token::Token(
-    Kind kind, const std::string& value, std::size_t line, std::size_t column)
-    : kind(kind), value(value), line(line), column(column) {}
+    Type type, const std::string& value, std::size_t line, std::size_t column)
+    : type(type), value(value), line(line), column(column) {}
 
 ConfigParser::Directive::Directive(
     const Token& nameToken, const std::vector<Token>& argTokens)
@@ -39,7 +39,7 @@ std::vector<ServerConfig> ConfigParser::parse(const std::string& text) {
 	return buildServers(parser.parseBlocks());
 }
 
-std::runtime_error ConfigParser::makeError(
+std::runtime_error ConfigParser::configError(
     std::size_t line, std::size_t column, const std::string& message) {
 	return std::runtime_error("Configuration error at " + Utils::toString(line) +
 	                          ":" + Utils::toString(column) + ": " + message);
@@ -62,11 +62,11 @@ std::string ConfigParser::readQuotedValue(const std::string& text,
 	while (position < text.size()) {
 		char character = text[position++];
 		if (character == '\0') {
-			throw makeError(line, position - lineStart, "Invalid null byte");
+			throw configError(line, position - lineStart, "Invalid null byte");
 		}
 		if (character == quote) {
 			if (position < text.size() && !isValueBoundary(text[position])) {
-				throw makeError(line, position - lineStart + 1,
+				throw configError(line, position - lineStart + 1,
 				                "Expected a separator after quoted value");
 			}
 			return value;
@@ -81,7 +81,7 @@ std::string ConfigParser::readQuotedValue(const std::string& text,
 		}
 		value += character;
 	}
-	throw makeError(startLine, startColumn, "Unterminated quoted value");
+	throw configError(startLine, startColumn, "Unterminated quoted value");
 }
 
 std::vector<ConfigParser::Token> ConfigParser::tokenize(
@@ -96,7 +96,7 @@ std::vector<ConfigParser::Token> ConfigParser::tokenize(
 		if (character == '#') {
 			while (position < text.size() && text[position] != '\n') {
 				if (text[position] == '\0') {
-					throw makeError(line, position - lineStart + 1,
+					throw configError(line, position - lineStart + 1,
 					                "Invalid null byte");
 				}
 				++position;
@@ -108,10 +108,10 @@ std::vector<ConfigParser::Token> ConfigParser::tokenize(
 			}
 			++position;
 		} else if (character == '{' || character == '}' || character == ';') {
-			Token::Kind kind = Token::SEMICOLON;
-			if (character == '{') kind = Token::OPEN_BRACE;
-			if (character == '}') kind = Token::CLOSE_BRACE;
-			tokens.push_back(Token(kind, std::string(1, character), line, column));
+			Token::Type type = Token::SEMICOLON;
+			if (character == '{') type = Token::OPEN_BRACE;
+			if (character == '}') type = Token::CLOSE_BRACE;
+			tokens.push_back(Token(type, std::string(1, character), line, column));
 			++position;
 		} else if (character == '"' || character == '\'') {
 			const std::size_t startLine = line;
@@ -122,11 +122,11 @@ std::vector<ConfigParser::Token> ConfigParser::tokenize(
 			const std::size_t start = position;
 			do {
 				if (text[position] == '\0') {
-					throw makeError(line, position - lineStart + 1,
+					throw configError(line, position - lineStart + 1,
 					                "Invalid null byte");
 				}
 				if (text[position] == '"' || text[position] == '\'') {
-					throw makeError(line, position - lineStart + 1,
+					throw configError(line, position - lineStart + 1,
 					                "Unexpected quote in unquoted value");
 				}
 				++position;
@@ -139,24 +139,24 @@ std::vector<ConfigParser::Token> ConfigParser::tokenize(
 	return tokens;
 }
 
-bool ConfigParser::isNext(Token::Kind kind) const {
-	return _position < _tokens.size() && _tokens[_position].kind == kind;
+bool ConfigParser::isNext(Token::Type type) const {
+	return _position < _tokens.size() && _tokens[_position].type == type;
 }
 
 const ConfigParser::Token& ConfigParser::expect(
-    Token::Kind kind, const std::string& expected) {
+    Token::Type type, const std::string& expected) {
 	if (_position == _tokens.size()) {
 		const std::string message =
 		    "Reached end of file while expecting '" + expected + "'";
 		if (!_tokens.empty()) {
 			const Token& last = _tokens.back();
-			throw makeError(last.line, last.column, message);
+			throw configError(last.line, last.column, message);
 		}
 		throw std::runtime_error(message);
 	}
 	const Token& token = _tokens[_position];
-	if (token.kind != kind || (kind == Token::WORD && token.value != expected)) {
-		throw makeError(token.line, token.column,
+	if (token.type != type || (type == Token::WORD && token.value != expected)) {
+		throw configError(token.line, token.column,
 		                "Expected '" + expected + "', found '" + token.value +
 		                    "'");
 	}
@@ -178,7 +178,7 @@ ConfigParser::Block ConfigParser::parseBlock(
 	while (_position < _tokens.size() && !isNext(Token::CLOSE_BRACE)) {
 		if (!isNext(Token::WORD)) {
 			const Token& token = _tokens[_position];
-			throw makeError(token.line, token.column, "Expected a directive name");
+			throw configError(token.line, token.column, "Expected a directive name");
 		}
 		const Token& entryName = _tokens[_position++];
 		const std::vector<Token> entryArgs = readHeaderArgs();
@@ -218,13 +218,13 @@ std::vector<ServerConfig> ConfigParser::buildServers(
 		const std::string endpoint = server.getEndpoint();
 		const std::vector<std::string>& names = server.getServerNames();
 		if (names.empty() && !seenUnnamedEndpoints.insert(endpoint).second) {
-			throw makeError(block.line, block.column,
+			throw configError(block.line, block.column,
 			                "Duplicate unnamed server on " + endpoint);
 		}
 		NameSet& endpointNames = namesByEndpoint[endpoint];
 		for (std::size_t j = 0; j < names.size(); ++j) {
 			if (!endpointNames.insert(names[j]).second) {
-				throw makeError(block.line, block.column,
+				throw configError(block.line, block.column,
 				                "Duplicate server_name '" + names[j] + "' on " +
 				                    endpoint);
 			}
@@ -237,7 +237,7 @@ std::vector<ServerConfig> ConfigParser::buildServers(
 ServerConfig ConfigParser::buildServer(const Block& block) {
 	if (!block.args.empty()) {
 		const Token& extra = block.args[0];
-		throw makeError(extra.line, extra.column,
+		throw configError(extra.line, extra.column,
 		                "Expected '{', found '" + extra.value + "'");
 	}
 	ServerConfig server;
@@ -252,11 +252,11 @@ ServerConfig ConfigParser::buildServer(const Block& block) {
 			applyServerDirective(directive, server, seenDirectives, seenNames,
 			                     listenHost, host);
 		} catch (const std::runtime_error& error) {
-			throw makeError(directive.line, directive.column, error.what());
+			throw configError(directive.line, directive.column, error.what());
 		}
 	}
 	if (!host.empty() && !listenHost.empty() && host != listenHost) {
-		throw makeError(block.line, block.column,
+		throw configError(block.line, block.column,
 		                "Conflicting addresses in 'host' and 'listen'");
 	}
 	if (!host.empty()) {
@@ -269,13 +269,13 @@ ServerConfig ConfigParser::buildServer(const Block& block) {
 	for (std::size_t i = 0; i < block.children.size(); ++i) {
 		const Block& child = block.children[i];
 		if (child.name != "location") {
-			throw makeError(child.line, child.column,
+			throw configError(child.line, child.column,
 			                "Unknown block '" + child.name + "'");
 		}
 		const LocationConfig location = buildLocation(child, server);
 		if (!seenPaths.insert(location.getPath()).second) {
 			const Token& pathToken = child.args[0];
-			throw makeError(pathToken.line, pathToken.column,
+			throw configError(pathToken.line, pathToken.column,
 			                "Duplicate location path '" + location.getPath() +
 			                    "'");
 		}
@@ -287,21 +287,21 @@ ServerConfig ConfigParser::buildServer(const Block& block) {
 LocationConfig ConfigParser::buildLocation(
     const Block& block, const ServerConfig& server) {
 	if (block.args.empty()) {
-		throw makeError(block.line, block.column, "Missing location path");
+		throw configError(block.line, block.column, "Missing location path");
 	}
 	if (block.args.size() > 1) {
 		const Token& extra = block.args[1];
-		throw makeError(extra.line, extra.column,
+		throw configError(extra.line, extra.column,
 		                "Expected '{', found '" + extra.value + "'");
 	}
 	const Token& pathToken = block.args[0];
 	if (pathToken.value.empty() || pathToken.value[0] != '/') {
-		throw makeError(pathToken.line, pathToken.column,
+		throw configError(pathToken.line, pathToken.column,
 		                "Location path must start with '/'");
 	}
 	if (!block.children.empty()) {
 		const Block& child = block.children[0];
-		throw makeError(child.line, child.column,
+		throw configError(child.line, child.column,
 		                "Unexpected block '" + child.name + "' in location");
 	}
 
@@ -312,7 +312,7 @@ LocationConfig ConfigParser::buildLocation(
 		try {
 			applyLocationDirective(directive, location, seenDirectives);
 		} catch (const std::runtime_error& error) {
-			throw makeError(directive.line, directive.column, error.what());
+			throw configError(directive.line, directive.column, error.what());
 		}
 	}
 	if (!seenDirectives.count("root") && !seenDirectives.count("alias")) {
@@ -328,7 +328,7 @@ LocationConfig ConfigParser::buildLocation(
 		location.addAllowedMethod("GET");
 	}
 	if (location.getUploadEnable() && location.getUploadStore().empty()) {
-		throw makeError(pathToken.line, pathToken.column,
+		throw configError(pathToken.line, pathToken.column,
 		                "Missing upload_store in location '" +
 		                    location.getPath() + "'");
 	}
