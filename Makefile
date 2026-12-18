@@ -12,8 +12,10 @@ SRC_CONFIG	:=	Config.cpp \
 				LocationConfig.cpp
 
 SRC_HTTP	:=	AutoIndex.cpp \
+				FileMethodHandler.cpp \
 				HttpResponse.cpp \
 				MimeTypes.cpp \
+				MultipartParser.cpp \
 				PathResolver.cpp \
 				Router.cpp
 
@@ -31,8 +33,10 @@ HDR_CONFIG	:=	Config.hpp \
 				LocationConfig.hpp
 
 HDR_HTTP	:=	AutoIndex.hpp \
+				FileMethodHandler.hpp \
 				HttpResponse.hpp \
 				MimeTypes.hpp \
+				MultipartParser.hpp \
 				PathResolver.hpp \
 				Router.hpp
 
@@ -83,11 +87,15 @@ test: test-config test-http
 test-config: $(NAME)
 	RUNNER="$(VALGRIND)" sh tests/config/test.sh ./$(NAME)
 
-test-http: test-router
+test-http: test-router test-upload
 
 test-router: tests/http/router.cpp $(TEST_OBJ)
 	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/router.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_router
 	$(VALGRIND) ./$(OBJ_DIR)/test_router
+
+test-upload: tests/http/upload.cpp $(TEST_OBJ)
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/upload.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_upload
+	$(VALGRIND) ./$(OBJ_DIR)/test_upload
 
 setup:
 	git config core.hooksPath .githooks
@@ -103,8 +111,8 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/http/router.cpp
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/http/router.cpp tests/http/upload.cpp
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config test-http test-router setup format
+.PHONY: all clean fclean re test test-config test-http test-router test-upload setup format
