@@ -93,9 +93,9 @@ test-router: tests/http/router.cpp $(TEST_OBJ)
 	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/router.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_router
 	$(VALGRIND) ./$(OBJ_DIR)/test_router
 
-test-upload: tests/upload/test.cpp $(TEST_OBJ)
-	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/upload/test.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_upload
-	./$(OBJ_DIR)/test_upload
+test-upload: tests/http/upload.cpp $(TEST_OBJ)
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/upload.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_upload
+	$(VALGRIND) ./$(OBJ_DIR)/test_upload
 
 setup:
 	git config core.hooksPath .githooks
@@ -111,7 +111,7 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/http/router.cpp tests/upload/test.cpp
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/http/router.cpp tests/http/upload.cpp
 
 -include $(DEP)
 
