@@ -6,23 +6,22 @@
 
 `webserv` is a non-blocking HTTP server written in C++98 (without external libraries) for the 42 School curriculum. Its goal is to implement core HTTP server mechanics — listening on multiple `interface:port` endpoints through a single `poll()` loop, serving static websites and directory listings, handling `GET`, `POST`, and `DELETE` requests (including file uploads and chunked bodies), routing via an NGINX-inspired configuration file, and executing CGI scripts.
 
-> **Status:** Configuration loading, parsing, and validation are implemented and tested (`102` checks). The network, HTTP, and CGI layers are not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
+> **Status:** Configuration loading, parsing, and validation are implemented and tested (`107` checks). The network, HTTP, and CGI layers are not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
 
 ## Instructions
 
 ### Build & Setup
 
-Requires a C++98-compatible compiler (`c++`) and GNU Make. Object and dependency files are generated in `build/`.
+Requires a C++98-compatible compiler (`c++`), GNU Make, and `valgrind` (for `make test`). Object and dependency files are generated in `build/`.
 
 ```sh
 make              # build ./webserv
-make DEBUG=1      # build with -g3 -fsanitize=address,undefined
+make DEBUG=1      # build with -g3 -O0 (for gdb / valgrind)
 make clean        # remove build/
 make fclean       # remove build/ and ./webserv
 make -j re        # clean rebuild (parallel-safe)
 make setup        # enable git hooks and install clang-format into .venv/
 make format       # autoformat all .cpp/.hpp files with clang-format
-make format-check # verify formatting without modifying files
 ```
 
 ### Usage
@@ -39,7 +38,7 @@ make format-check # verify formatting without modifying files
 ### Tests
 
 ```sh
-make test                                  # run active test suites
+make test                                  # run active test suites (includes Valgrind checks)
 make test-config                           # run config tests (compact output)
 sh tests/config/test.sh --details ./webserv  # run config tests with full output
 ```
@@ -104,7 +103,7 @@ All non-repeatable directives reject duplicates within the same block.
 ├── .editorconfig
 ├── .github/
 │   └── workflows/
-│       └── ci.yml       # commit, format, build, and sanitizer checks
+│       └── ci.yml       # format, build, and test checks
 └── .githooks/
     ├── commit-msg       # Conventional Commits check
     └── pre-commit       # clang-format check on staged C++ files

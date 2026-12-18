@@ -33,10 +33,8 @@ passed=0
 failed=0
 ok_marker='[OK]'
 ko_marker='[KO]'
-if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; then
-    ok_marker=$(printf '\033[32m[OK]\033[0m')
-    ko_marker=$(printf '\033[31m[KO]\033[0m')
-fi
+mok_marker='[MOK]'
+mko_marker='[MKO]'
 
 print_comparison() {
     width=21
@@ -144,6 +142,15 @@ location_value() {
     '
 }
 
+use_memcheck() {
+    case $1 in
+        default.conf|eval.conf|location_inheritance.conf|syntax_unclosed_block.conf|server_name_duplicate_across_servers.conf)
+            return 0 ;;
+        *)
+            return 1 ;;
+    esac
+}
+
 run_fixture() {
     file=$1
     expected_exit=$2
@@ -160,10 +167,20 @@ run_fixture() {
         fi
         printf '  Checks\n'
     fi
-    if raw_output=$("$webserv" -t --debug "$file" 2>&1); then
-        actual_exit=0
+    memchecked=0
+    if [ -n "${RUNNER:-}" ] && use_memcheck "$fixture"; then
+        memchecked=1
+        if raw_output=$($RUNNER "$webserv" -t --debug "$file" 2>&1); then
+            actual_exit=0
+        else
+            actual_exit=$?
+        fi
     else
-        actual_exit=$?
+        if raw_output=$("$webserv" -t --debug "$file" 2>&1); then
+            actual_exit=0
+        else
+            actual_exit=$?
+        fi
     fi
     output=$(printf '%s\n' "$raw_output" |
         sed 's/^\[[^]]*\] .*\[\(DEBUG\|INFO\|ERROR\)\][^ ]* //')
@@ -213,7 +230,27 @@ run_fixture() {
         printf 'Remaining checks skipped because the exit status differed.\nWebserv output:\n'
         printf '%s\n' "${output:-'<no output>'}" | sed 's/^/  /'
     fi
+    if [ "$memchecked" -eq 1 ]; then
+        if [ "$actual_exit" -eq 42 ]; then
+            failed=$((failed + 1))
+            if [ "$format" = details ]; then
+                print_comparison "$mko_marker" 'memory' 'no leaks' 'leaks detected (exit 42)'
+            else
+                printf '  %s' "$mko_marker"
+            fi
+        else
+            passed=$((passed + 1))
+            if [ "$format" = details ]; then
+                print_comparison "$mok_marker" 'memory' 'no leaks' 'no leaks'
+            else
+                printf '  %s' "$mok_marker"
+            fi
+        fi
+    fi
     printf '\n'
+    if [ "$format" = compact ] && [ "$actual_exit" -eq 42 ]; then
+        printf '%s\n' "$raw_output" | sed -n '/^==/p' | sed 's/^/  /'
+    fi
 }
 
 printf '%s\n\n' '[webserv config]'
