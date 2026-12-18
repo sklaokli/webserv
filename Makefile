@@ -12,8 +12,10 @@ SRC_CONFIG	:=	Config.cpp \
 				LocationConfig.cpp
 
 SRC_HTTP	:=	AutoIndex.cpp \
+				FileMethodHandler.cpp \
 				HttpResponse.cpp \
 				MimeTypes.cpp \
+				MultipartParser.cpp \
 				PathResolver.cpp \
 				Router.cpp
 
@@ -31,8 +33,10 @@ HDR_CONFIG	:=	Config.hpp \
 				LocationConfig.hpp
 
 HDR_HTTP	:=	AutoIndex.hpp \
+				FileMethodHandler.hpp \
 				HttpResponse.hpp \
 				MimeTypes.hpp \
+				MultipartParser.hpp \
 				PathResolver.hpp \
 				Router.hpp
 
@@ -77,7 +81,7 @@ re: fclean
 
 TEST_SRC	:=	$(filter-out $(SRC_DIR)/main.cpp, $(SRC))
 
-test: test-config test-router
+test: test-config test-router test-upload
 
 test-config: $(NAME)
 	sh tests/config/test.sh ./$(NAME)
@@ -86,6 +90,11 @@ test-router: tests/router/test.cpp $(TEST_SRC) $(HDR)
 	@mkdir -p $(OBJ_DIR)
 	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/router/test.cpp $(TEST_SRC) -o $(OBJ_DIR)/test_router
 	./$(OBJ_DIR)/test_router
+
+test-upload: tests/upload/test.cpp $(TEST_SRC) $(HDR)
+	@mkdir -p $(OBJ_DIR)
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/upload/test.cpp $(TEST_SRC) -o $(OBJ_DIR)/test_upload
+	./$(OBJ_DIR)/test_upload
 
 setup:
 	git config core.hooksPath .githooks
@@ -101,11 +110,11 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/router/test.cpp
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/router/test.cpp tests/upload/test.cpp
 
 format-check:
-	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR) tests/router/test.cpp
+	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR) tests/router/test.cpp tests/upload/test.cpp
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config test-router setup format format-check
+.PHONY: all clean fclean re test test-config test-router test-upload setup format format-check
