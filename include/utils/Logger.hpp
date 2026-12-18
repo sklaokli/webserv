@@ -7,6 +7,7 @@ namespace Logger {
 enum Level { DEBUG, INFO, WARNING, ERROR };
 
 void setLogLevel(Level);
+bool isEnabled(Level);
 void log(Level, const std::string&);
 void debug(const std::string&);
 void info(const std::string&);

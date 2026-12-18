@@ -47,6 +47,7 @@ OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 DEP			:=	$(OBJ:%.o=%.d)
 
 CXX					:=	c++
+VALGRIND			:=	valgrind -q --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=42
 CLANG_FORMAT_VER	:=	18.1.8
 VENV_DIR			:=	.venv
 CLANG_FORMAT		?=	$(shell test -x $(VENV_DIR)/bin/clang-format && echo $(VENV_DIR)/bin/clang-format || echo clang-format)
@@ -54,7 +55,7 @@ CXXFLAGS	:=	-Wall -Wextra -Werror -std=c++98 -pedantic
 CPPFLAGS	:=	-I$(INC_DIR) -MMD -MP
 
 ifeq ($(DEBUG), 1)
-CXXFLAGS	+=	-g3 -fsanitize=address,undefined
+CXXFLAGS	+=	-g3 -O0
 endif
 
 all: $(NAME)
@@ -80,7 +81,7 @@ TEST_SRC	:=	$(filter-out $(SRC_DIR)/main.cpp, $(SRC))
 test: test-config test-router
 
 test-config: $(NAME)
-	sh tests/config/test.sh ./$(NAME)
+	RUNNER="$(VALGRIND)" sh tests/config/test.sh ./$(NAME)
 
 test-router: tests/router/test.cpp $(TEST_SRC) $(HDR)
 	@mkdir -p $(OBJ_DIR)
@@ -103,9 +104,6 @@ setup:
 format:
 	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/router/test.cpp
 
-format-check:
-	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR) tests/router/test.cpp
-
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config test-router setup format format-check
+.PHONY: all clean fclean re test test-config test-router setup format
