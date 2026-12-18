@@ -103,7 +103,7 @@ All non-repeatable directives reject duplicates within the same block.
 ├── .editorconfig
 ├── .github/
 │   └── workflows/
-│       └── ci.yml       # commit, format, build, and debug checks
+│       └── ci.yml       # format, build, and test checks
 └── .githooks/
     ├── commit-msg       # Conventional Commits check
     └── pre-commit       # clang-format check on staged C++ files

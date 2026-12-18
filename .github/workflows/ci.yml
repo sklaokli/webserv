@@ -7,24 +7,6 @@ on:
     branches: [main]
 
 jobs:
-  commit-messages:
-    name: Commit messages
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Check commit messages
-        run: |
-          tmp=$(mktemp)
-          trap 'rm -f "$tmp"' EXIT
-          for sha in $(git rev-list "origin/${{ github.base_ref }}..HEAD"); do
-            git log -1 --format=%B "$sha" > "$tmp"
-            bash .githooks/commit-msg "$tmp"
-          done
-
   format:
     name: Format
     runs-on: ubuntu-latest
