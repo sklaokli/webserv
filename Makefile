@@ -76,16 +76,17 @@ fclean: clean
 re: fclean
 	$(MAKE) all
 
-TEST_SRC	:=	$(filter-out $(SRC_DIR)/main.cpp, $(SRC))
+TEST_OBJ	:=	$(filter-out $(OBJ_DIR)/main.o, $(OBJ))
 
-test: test-config test-router
+test: test-config test-http
 
 test-config: $(NAME)
 	RUNNER="$(VALGRIND)" sh tests/config/test.sh ./$(NAME)
 
-test-router: tests/router/test.cpp $(TEST_SRC) $(HDR)
-	@mkdir -p $(OBJ_DIR)
-	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/router/test.cpp $(TEST_SRC) -o $(OBJ_DIR)/test_router
+test-http: test-router
+
+test-router: tests/http/router.cpp $(TEST_OBJ)
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/router.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_router
 	$(VALGRIND) ./$(OBJ_DIR)/test_router
 
 setup:
@@ -102,8 +103,8 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/router/test.cpp
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/http/router.cpp
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config test-router setup format
+.PHONY: all clean fclean re test test-config test-http test-router setup format
