@@ -33,6 +33,7 @@ OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 DEP			:=	$(OBJ:%.o=%.d)
 
 CXX					:=	c++
+VALGRIND			:=	valgrind -q --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=42
 CLANG_FORMAT_VER	:=	18.1.8
 VENV_DIR			:=	.venv
 CLANG_FORMAT		?=	$(shell test -x $(VENV_DIR)/bin/clang-format && echo $(VENV_DIR)/bin/clang-format || echo clang-format)
@@ -64,10 +65,7 @@ re: fclean
 test: test-config
 
 test-config: $(NAME)
-	sh tests/config/test.sh ./$(NAME)
-
-test-mem: $(NAME)
-	sh tests/memory/test.sh ./$(NAME)
+	RUNNER="$(VALGRIND)" sh tests/config/test.sh ./$(NAME)
 
 setup:
 	git config core.hooksPath .githooks
@@ -87,4 +85,4 @@ format:
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config test-mem setup format
+.PHONY: all clean fclean re test test-config setup format
