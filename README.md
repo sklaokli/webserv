@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by <login1>, <login2>.*
+*This project has been created as part of the 42 curriculum by sklaokli, pkhienko, pibasri.*
 
 # webserv
 
@@ -6,23 +6,22 @@
 
 `webserv` is a non-blocking HTTP server written in C++98 (without external libraries) for the 42 School curriculum. Its goal is to implement core HTTP server mechanics — listening on multiple `interface:port` endpoints through a single `poll()` loop, serving static websites and directory listings, handling `GET`, `POST`, and `DELETE` requests (including file uploads and chunked bodies), routing via an NGINX-inspired configuration file, and executing CGI scripts.
 
-> **Status:** Configuration loading, parsing, and validation are implemented and tested (`102` checks). The network, HTTP, and CGI layers are not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
+> **Status:** Configuration loading, parsing, and validation are implemented and tested (`107` checks). The network, HTTP, and CGI layers are not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
 
 ## Instructions
 
 ### Build & Setup
 
-Requires a C++98-compatible compiler (`c++`) and GNU Make. Object and dependency files are generated in `build/`.
+Requires a C++98-compatible compiler (`c++`), GNU Make, and `valgrind` (for `make test`). Object and dependency files are generated in `build/`.
 
 ```sh
 make              # build ./webserv
-make DEBUG=1      # build with -g3 -fsanitize=address,undefined
+make DEBUG=1      # build with -g3 -O0 (for gdb / valgrind)
 make clean        # remove build/
 make fclean       # remove build/ and ./webserv
 make -j re        # clean rebuild (parallel-safe)
 make setup        # enable git hooks and install clang-format into .venv/
 make format       # autoformat all .cpp/.hpp files with clang-format
-make format-check # verify formatting without modifying files
 ```
 
 ### Usage
@@ -39,7 +38,7 @@ make format-check # verify formatting without modifying files
 ### Tests
 
 ```sh
-make test                                  # run active test suites
+make test                                  # run active test suites (includes Valgrind checks)
 make test-config                           # run config tests (compact output)
 sh tests/config/test.sh --details ./webserv  # run config tests with full output
 ```
@@ -104,7 +103,7 @@ All non-repeatable directives reject duplicates within the same block.
 ├── .editorconfig
 ├── .github/
 │   └── workflows/
-│       └── ci.yml       # commit, format, build, and sanitizer checks
+│       └── ci.yml       # format, build, and test checks
 └── .githooks/
     ├── commit-msg       # Conventional Commits check
     └── pre-commit       # clang-format check on staged C++ files
@@ -113,8 +112,8 @@ All non-repeatable directives reject duplicates within the same block.
 ## Conventions
 
 - **C++98:** compiled with `-Wall -Wextra -Werror -std=c++98 -pedantic`.
-- **Classes & headers:** classes only (no namespaces), `struct`/`class` definitions in headers only, no inline method bodies in headers (except templates), no free functions in class `.cpp` files, and `std::size_t` with `<cstddef>`.
-- **Non-instantiable classes:** declare all four special member functions `private` without definitions (e.g. `Utils`, `Logger`).
+- **Allowed functions (subject v24.1):** use `epoll_create(1)` instead of `epoll_create1`, `std::remove()` (`<cstdio>`) instead of `unlink()`, `getaddrinfo()` instead of `inet_addr()`/`inet_pton()`, and `signal()` instead of `sigaction()`.
+- **Classes, namespaces & headers:** use `namespace` for stateless utility modules (`Utils`, `Logger`) and `class` for stateful types; keep `struct`/`class` definitions in headers only, no inline method bodies in headers (except templates), and `std::size_t` with `<cstddef>`.
 - **Formatting:** defined in `.clang-format` and `.editorconfig` (pinned to `clang-format==18.1.8` in `.venv/` and CI). `make setup` installs it locally into `.venv/` (gitignored, no `sudo`), or override the binary with `CLANG_FORMAT=... make format`.
 - **Hooks & commits:** enable `.githooks/` (`pre-commit` checks staged `.cpp`/`.hpp` files when `clang-format` is installed; `commit-msg` enforces Conventional Commits) once after cloning:
   ```sh
@@ -129,14 +128,3 @@ All non-repeatable directives reject duplicates within the same block.
 - [Beej's Guide to Network Programming](https://beej.us/guide/bgnet/)
 - [NGINX Documentation](https://nginx.org/en/docs/)
 - [cppreference (C++98)](https://en.cppreference.com/)
-
-### AI Usage
-
-AI assistance was used for design discussions, code review, refactoring, tooling, and documentation on the following parts of the project:
-
-- **Config & parser (`include/config/`, `src/config/`, `src/utils/`):** reviewing and consolidating the lexer/parser into `ConfigParser` (`Token -> Block -> ServerConfig`), naming cleanup, moving helpers to appropriate classes, and fixing parser edge cases.
-- **CLI & tests (`src/main.cpp`, `tests/`):** adding the `-t` / `--test` flag, reorganizing `tests/` into feature folders, and adding invalid config edge-case fixtures.
-- **Build, CI & formatting (`Makefile`, `.clang-format`, `.editorconfig`, `.githooks/pre-commit`, `.github/workflows/ci.yml`):** setting up project-local `clang-format==18.1.8`, pre-commit hooks, and GitHub Actions checks.
-- **Documentation (`README.md`):** drafting the initial documentation and aligning sections with the subject requirements.
-
-All AI-assisted changes were reviewed, compiled with `-Wall -Wextra -Werror -std=c++98 -pedantic`, and verified against the test suite before merging.
