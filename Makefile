@@ -86,7 +86,7 @@ test-config: $(NAME)
 test-router: tests/router/test.cpp $(TEST_SRC) $(HDR)
 	@mkdir -p $(OBJ_DIR)
 	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/router/test.cpp $(TEST_SRC) -o $(OBJ_DIR)/test_router
-	./$(OBJ_DIR)/test_router
+	$(VALGRIND) ./$(OBJ_DIR)/test_router
 
 setup:
 	git config core.hooksPath .githooks
