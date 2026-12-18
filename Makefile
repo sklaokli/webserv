@@ -40,7 +40,7 @@ CXXFLAGS	:=	-Wall -Wextra -Werror -std=c++98 -pedantic
 CPPFLAGS	:=	-I$(INC_DIR) -MMD -MP
 
 ifeq ($(DEBUG), 1)
-CXXFLAGS	+=	-g3 -fsanitize=address,undefined
+CXXFLAGS	+=	-g3 -O0
 endif
 
 all: $(NAME)
@@ -66,6 +66,9 @@ test: test-config
 test-config: $(NAME)
 	sh tests/config/test.sh ./$(NAME)
 
+test-mem: $(NAME)
+	sh tests/memory/test.sh ./$(NAME)
+
 setup:
 	git config core.hooksPath .githooks
 	@if [ ! -x "$(VENV_DIR)/bin/clang-format" ]; then \
@@ -82,9 +85,6 @@ setup:
 format:
 	$(CLANG_FORMAT) -i $(SRC) $(HDR)
 
-format-check:
-	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR)
-
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config setup format format-check
+.PHONY: all clean fclean re test test-config test-mem setup format

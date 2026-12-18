@@ -16,13 +16,12 @@ Requires a C++98-compatible compiler (`c++`) and GNU Make. Object and dependency
 
 ```sh
 make              # build ./webserv
-make DEBUG=1      # build with -g3 -fsanitize=address,undefined
+make DEBUG=1      # build with -g3 -O0 (for gdb / valgrind)
 make clean        # remove build/
 make fclean       # remove build/ and ./webserv
 make -j re        # clean rebuild (parallel-safe)
 make setup        # enable git hooks and install clang-format into .venv/
 make format       # autoformat all .cpp/.hpp files with clang-format
-make format-check # verify formatting without modifying files
 ```
 
 ### Usage
@@ -41,6 +40,7 @@ make format-check # verify formatting without modifying files
 ```sh
 make test                                  # run active test suites
 make test-config                           # run config tests (compact output)
+make test-mem                              # run Valgrind memory checks (use DEBUG=1 for line numbers)
 sh tests/config/test.sh --details ./webserv  # run config tests with full output
 ```
 
@@ -99,12 +99,13 @@ All non-repeatable directives reject duplicates within the same block.
 ├── tests/
 │   ├── config/          # test.sh, valid/, invalid/
 │   ├── http/            # test.sh (stub), requests/, www/
+│   ├── memory/          # test.sh (Valgrind leak checks)
 │   └── network/         # test.sh (stub)
 ├── .clang-format
 ├── .editorconfig
 ├── .github/
 │   └── workflows/
-│       └── ci.yml       # commit, format, build, and sanitizer checks
+│       └── ci.yml       # commit, format, build, and debug checks
 └── .githooks/
     ├── commit-msg       # Conventional Commits check
     └── pre-commit       # clang-format check on staged C++ files
