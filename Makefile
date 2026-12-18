@@ -105,7 +105,7 @@ test-upload: tests/http/upload.cpp $(TEST_OBJ)
 
 test-cgi: $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o tests/cgi/test.cpp
 	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/cgi/test.cpp $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_cgi
-	./$(OBJ_DIR)/test_cgi
+	$(VALGRIND) --child-silent-after-fork=yes ./$(OBJ_DIR)/test_cgi
 
 setup:
 	git config core.hooksPath .githooks

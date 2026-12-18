@@ -1,7 +1,6 @@
 #include "cgi/CgiHandler.hpp"
 #include "utils/Utils.hpp"
 #include <cstddef>
-#include <cstdlib>
 #include <ctime>
 #include <iomanip>
 #include <iostream>
@@ -15,18 +14,6 @@ static int gPassed = 0;
 static int gFailed = 0;
 static bool gDetails = false;
 static std::size_t gNameWidth = 22;
-static std::string gOkMarker = "[OK]";
-static std::string gKoMarker = "[KO]";
-
-static void initColors() {
-	if (!isatty(STDOUT_FILENO)) return;
-	const char* noColor = std::getenv("NO_COLOR");
-	if (noColor != NULL && noColor[0] != '\0') return;
-	const char* term = std::getenv("TERM");
-	if (term != NULL && std::string(term) == "dumb") return;
-	gOkMarker = "\033[32m[OK]\033[0m";
-	gKoMarker = "\033[31m[KO]\033[0m";
-}
 
 static void beginCase(const std::string& name) {
 	if (gDetails) {
@@ -49,7 +36,7 @@ static void report(bool ok, const std::string& label,
 	} else {
 		++gFailed;
 	}
-	const std::string& marker = ok ? gOkMarker : gKoMarker;
+	const char* marker = ok ? "[OK]" : "[KO]";
 	if (!gDetails) {
 		std::cout << "  " << marker;
 		return;
@@ -307,7 +294,6 @@ int main(int argc, char** argv) {
 	}
 
 	signal(SIGPIPE, SIG_IGN);
-	initColors();
 
 	std::cout << "[webserv cgi]\n\n";
 	testGetAndHeaders();
