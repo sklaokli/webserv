@@ -1,9 +1,9 @@
+#include "http/Router.hpp"
 #include "config/Config.hpp"
 #include "http/AutoIndex.hpp"
 #include "http/HttpResponse.hpp"
 #include "http/MimeTypes.hpp"
 #include "http/PathResolver.hpp"
-#include "http/Router.hpp"
 #include "utils/Logger.hpp"
 #include "utils/Utils.hpp"
 #include <cstddef>
