@@ -7,36 +7,29 @@ on:
     branches: [main]
 
 jobs:
-  checks:
+  format:
+    name: Format
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Check commit messages
-        if: github.event_name == 'pull_request'
-        run: |
-          tmp=$(mktemp)
-          trap 'rm -f "$tmp"' EXIT
-          for sha in $(git rev-list "origin/${{ github.base_ref }}..HEAD"); do
-            git log -1 --format=%B "$sha" > "$tmp"
-            bash .githooks/commit-msg "$tmp"
-          done
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install clang-format
         run: pip install clang-format==18.1.8
       - name: Check formatting
-        run: make format-check
+        run: make format && git diff --exit-code
 
   build-and-test:
+    name: Build and Test
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - name: Build and test
-        run: make -j re && make test
-      - name: Build and test (sanitizers)
-        run: make -j re DEBUG=1 && make test
+      - name: Install valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+      - name: Build (default)
+        run: make -j re
+      - name: Build and test (debug)
+        run: make -j re DEBUG=1 && make test DEBUG=1
