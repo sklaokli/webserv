@@ -9,14 +9,14 @@
 #define CYAN "\033[36m"
 #define WHITE "\033[37m"
 
-Logger::Level Logger::_currentLevel = Logger::INFO;
+static Logger::Level gCurrentLevel = Logger::INFO;
 
 void Logger::setLogLevel(Level level) {
-	_currentLevel = level;
+	gCurrentLevel = level;
 }
 
 void Logger::log(Level level, const std::string& message) {
-	if (level < _currentLevel) return;
+	if (level < gCurrentLevel) return;
 
 	const char* color = WHITE;
 	const char* tag = "LOG";
