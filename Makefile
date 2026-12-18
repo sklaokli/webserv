@@ -11,11 +11,18 @@ SRC_CONFIG	:=	Config.cpp \
 				ServerConfig.cpp \
 				LocationConfig.cpp
 
+SRC_HTTP	:=	AutoIndex.cpp \
+				HttpResponse.cpp \
+				MimeTypes.cpp \
+				PathResolver.cpp \
+				Router.cpp
+
 SRC_UTILS	:=	Logger.cpp \
 				Utils.cpp
 
 SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
 				$(addprefix $(SRC_DIR)/config/, $(SRC_CONFIG)) \
+				$(addprefix $(SRC_DIR)/http/, $(SRC_HTTP)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
 
 HDR_CONFIG	:=	Config.hpp \
@@ -23,10 +30,17 @@ HDR_CONFIG	:=	Config.hpp \
 				ServerConfig.hpp \
 				LocationConfig.hpp
 
+HDR_HTTP	:=	AutoIndex.hpp \
+				HttpResponse.hpp \
+				MimeTypes.hpp \
+				PathResolver.hpp \
+				Router.hpp
+
 HDR_UTILS	:=	Logger.hpp \
 				Utils.hpp
 
 HDR			:=	$(addprefix $(INC_DIR)/config/, $(HDR_CONFIG)) \
+				$(addprefix $(INC_DIR)/http/, $(HDR_HTTP)) \
 				$(addprefix $(INC_DIR)/utils/, $(HDR_UTILS))
 
 OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
@@ -61,10 +75,17 @@ fclean: clean
 re: fclean
 	$(MAKE) all
 
-test: test-config
+TEST_SRC	:=	$(filter-out $(SRC_DIR)/main.cpp, $(SRC))
+
+test: test-config test-router
 
 test-config: $(NAME)
 	sh tests/config/test.sh ./$(NAME)
+
+test-router: tests/router/test.cpp $(TEST_SRC) $(HDR)
+	@mkdir -p $(OBJ_DIR)
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/router/test.cpp $(TEST_SRC) -o $(OBJ_DIR)/test_router
+	./$(OBJ_DIR)/test_router
 
 setup:
 	git config core.hooksPath .githooks
@@ -80,11 +101,11 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR)
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/router/test.cpp
 
 format-check:
-	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR)
+	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR) tests/router/test.cpp
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config setup format format-check
+.PHONY: all clean fclean re test test-config test-router setup format format-check
