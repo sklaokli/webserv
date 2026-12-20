@@ -1,4 +1,5 @@
 #include "config/Config.hpp"
+#include "server/Server.hpp"
 #include "utils/Logger.hpp"
 #include "utils/Utils.hpp"
 #include <exception>
@@ -55,8 +56,8 @@ int main(int argc, char** argv) {
 		config.dump();
 		if (testOnly) return 0;
 
-		// Server webserv(config);
-		// webserv.run();
+		Server webserv(config);
+		webserv.run();
 
 	} catch (const std::exception& e) {
 		Logger::error(e.what());

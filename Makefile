@@ -11,7 +11,10 @@ SRC_CONFIG	:=	Config.cpp \
 				ServerConfig.cpp \
 				LocationConfig.cpp
 
-SRC_SERVER	:=	Poller.cpp
+SRC_SERVER	:=	Poller.cpp \
+				ListenSocket.cpp \
+				Connection.cpp \
+				Server.cpp
 
 SRC_UTILS	:=	Logger.cpp \
 				Utils.cpp
@@ -26,7 +29,12 @@ HDR_CONFIG	:=	Config.hpp \
 				ServerConfig.hpp \
 				LocationConfig.hpp
 
-HDR_SERVER	:=	Poller.hpp
+HDR_SERVER	:=	IEventHandler.hpp \
+				IRequestHandler.hpp \
+				Poller.hpp \
+				ListenSocket.hpp \
+				Connection.hpp \
+				Server.hpp
 
 HDR_UTILS	:=	Logger.hpp \
 				Utils.hpp
