@@ -71,6 +71,7 @@ void Config::dumpLocation(const LocationConfig& location) {
 }
 
 void Config::dump() const {
+	if (!Logger::isEnabled(Logger::DEBUG)) return;
 	Logger::debug("Configuration: " + _path);
 	Logger::debug("Total virtual servers: " + Utils::toString(_servers.size()));
 	for (std::size_t i = 0; i < _servers.size(); ++i) {

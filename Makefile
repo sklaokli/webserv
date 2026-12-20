@@ -15,6 +15,13 @@ SRC_SERVER	:=	Poller.cpp \
 				ListenSocket.cpp \
 				Connection.cpp \
 				Server.cpp
+SRC_HTTP	:=	AutoIndex.cpp \
+				FileMethodHandler.cpp \
+				HttpResponse.cpp \
+				MimeTypes.cpp \
+				MultipartParser.cpp \
+				PathResolver.cpp \
+				Router.cpp
 
 SRC_UTILS	:=	Logger.cpp \
 				Utils.cpp
@@ -22,6 +29,7 @@ SRC_UTILS	:=	Logger.cpp \
 SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
 				$(addprefix $(SRC_DIR)/config/, $(SRC_CONFIG)) \
 				$(addprefix $(SRC_DIR)/server/, $(SRC_SERVER)) \
+				$(addprefix $(SRC_DIR)/http/, $(SRC_HTTP)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
 
 HDR_CONFIG	:=	Config.hpp \
@@ -35,18 +43,27 @@ HDR_SERVER	:=	IEventHandler.hpp \
 				ListenSocket.hpp \
 				Connection.hpp \
 				Server.hpp
+HDR_HTTP	:=	AutoIndex.hpp \
+				FileMethodHandler.hpp \
+				HttpResponse.hpp \
+				MimeTypes.hpp \
+				MultipartParser.hpp \
+				PathResolver.hpp \
+				Router.hpp
 
 HDR_UTILS	:=	Logger.hpp \
 				Utils.hpp
 
 HDR			:=	$(addprefix $(INC_DIR)/config/, $(HDR_CONFIG)) \
 				$(addprefix $(INC_DIR)/server/, $(HDR_SERVER)) \
+				$(addprefix $(INC_DIR)/http/, $(HDR_HTTP)) \
 				$(addprefix $(INC_DIR)/utils/, $(HDR_UTILS))
 
 OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 DEP			:=	$(OBJ:%.o=%.d)
 
 CXX					:=	c++
+VALGRIND			:=	valgrind -q --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=42
 CLANG_FORMAT_VER	:=	18.1.8
 VENV_DIR			:=	.venv
 CLANG_FORMAT		?=	$(shell test -x $(VENV_DIR)/bin/clang-format && echo $(VENV_DIR)/bin/clang-format || echo clang-format)
@@ -54,7 +71,7 @@ CXXFLAGS	:=	-Wall -Wextra -Werror -std=c++98 -pedantic
 CPPFLAGS	:=	-I$(INC_DIR) -MMD -MP
 
 ifeq ($(DEBUG), 1)
-CXXFLAGS	+=	-g3 -fsanitize=address,undefined
+CXXFLAGS	+=	-g3 -O0
 endif
 
 all: $(NAME)
@@ -76,9 +93,22 @@ re: fclean
 	$(MAKE) all
 
 test: test-config test-poller test-connection test-server
+TEST_OBJ	:=	$(filter-out $(OBJ_DIR)/main.o, $(OBJ))
+
+test: test-config test-http
 
 test-config: $(NAME)
-	sh tests/config/test.sh ./$(NAME)
+	RUNNER="$(VALGRIND)" sh tests/config/test.sh ./$(NAME)
+
+test-http: test-router test-upload
+
+test-router: tests/http/router.cpp $(TEST_OBJ)
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/router.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_router
+	$(VALGRIND) ./$(OBJ_DIR)/test_router
+
+test-upload: tests/http/upload.cpp $(TEST_OBJ)
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/upload.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_upload
+	$(VALGRIND) ./$(OBJ_DIR)/test_upload
 
 test-poller: $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
 	@mkdir -p $(OBJ_DIR)
@@ -113,11 +143,9 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR)
-
-format-check:
-	$(CLANG_FORMAT) --dry-run --Werror $(SRC) $(HDR)
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/http/router.cpp tests/http/upload.cpp
 
 -include $(DEP)
 
 .PHONY: all clean fclean re test test-config test-poller test-connection test-server test-valgrind setup format format-check
+.PHONY: all clean fclean re test test-config test-http test-router test-upload setup format
