@@ -43,8 +43,9 @@ int Connection::getFd() const {
 
 uint32_t Connection::getDesiredEvents() const {
 	uint32_t events = 0;
-	if (_state != CLOSING)
+	if (_state != CLOSING) {
 		events = EPOLLIN;
+	}
 	if (_writeOffset < _writeBuffer.size()) {
 		events |= EPOLLOUT;
 	}
