@@ -3,6 +3,7 @@
 #include "server/Server.hpp"
 #include "utils/Logger.hpp"
 #include "utils/Utils.hpp"
+#include <sys/epoll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -42,7 +43,8 @@ int Connection::getFd() const {
 
 uint32_t Connection::getDesiredEvents() const {
 	uint32_t events = 0;
-	events = (_state == CLOSING) ? 0 : EPOLLIN;
+	if (_state != CLOSING)
+		events = EPOLLIN;
 	if (_writeOffset < _writeBuffer.size()) {
 		events |= EPOLLOUT;
 	}
