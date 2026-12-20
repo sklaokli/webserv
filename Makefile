@@ -11,11 +11,14 @@ SRC_CONFIG	:=	Config.cpp \
 				ServerConfig.cpp \
 				LocationConfig.cpp
 
+SRC_SERVER	:=	Poller.cpp
+
 SRC_UTILS	:=	Logger.cpp \
 				Utils.cpp
 
 SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
 				$(addprefix $(SRC_DIR)/config/, $(SRC_CONFIG)) \
+				$(addprefix $(SRC_DIR)/server/, $(SRC_SERVER)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
 
 HDR_CONFIG	:=	Config.hpp \
@@ -23,10 +26,13 @@ HDR_CONFIG	:=	Config.hpp \
 				ServerConfig.hpp \
 				LocationConfig.hpp
 
+HDR_SERVER	:=	Poller.hpp
+
 HDR_UTILS	:=	Logger.hpp \
 				Utils.hpp
 
 HDR			:=	$(addprefix $(INC_DIR)/config/, $(HDR_CONFIG)) \
+				$(addprefix $(INC_DIR)/server/, $(HDR_SERVER)) \
 				$(addprefix $(INC_DIR)/utils/, $(HDR_UTILS))
 
 OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
@@ -61,10 +67,17 @@ fclean: clean
 re: fclean
 	$(MAKE) all
 
-test: test-config
+test: test-config test-poller
 
 test-config: $(NAME)
 	sh tests/config/test.sh ./$(NAME)
+
+test-poller: $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
+	@mkdir -p $(OBJ_DIR)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/server/test_poller.cpp \
+		$(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o \
+		$(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_poller
+	./$(OBJ_DIR)/test_poller
 
 setup:
 	git config core.hooksPath .githooks
@@ -87,4 +100,4 @@ format-check:
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config setup format format-check
+.PHONY: all clean fclean re test test-config test-poller setup format format-check
