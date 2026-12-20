@@ -75,7 +75,7 @@ fclean: clean
 re: fclean
 	$(MAKE) all
 
-test: test-config test-poller
+test: test-config test-poller test-connection test-server
 
 test-config: $(NAME)
 	sh tests/config/test.sh ./$(NAME)
@@ -86,6 +86,18 @@ test-poller: $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/uti
 		$(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o \
 		$(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_poller
 	./$(OBJ_DIR)/test_poller
+
+test-connection: $(filter-out $(OBJ_DIR)/main.o, $(OBJ))
+	@mkdir -p $(OBJ_DIR)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/server/test_connection.cpp \
+		$(filter-out $(OBJ_DIR)/main.o, $(OBJ)) -o $(OBJ_DIR)/test_connection
+	./$(OBJ_DIR)/test_connection
+
+test-server: $(NAME)
+	python3 tests/server/test_server.py ./$(NAME)
+
+test-valgrind: $(NAME)
+	python3 tests/server/test_server.py --valgrind ./$(NAME)
 
 setup:
 	git config core.hooksPath .githooks
@@ -108,4 +120,4 @@ format-check:
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config test-poller setup format format-check
+.PHONY: all clean fclean re test test-config test-poller test-connection test-server test-valgrind setup format format-check
