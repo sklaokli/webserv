@@ -4,7 +4,7 @@
 
 ## Description
 
-`webserv` is a non-blocking HTTP server written in C++98 (without external libraries) for the 42 School curriculum. Its goal is to implement core HTTP server mechanics — listening on multiple `interface:port` endpoints through a single `poll()` loop, serving static websites and directory listings, handling `GET`, `POST`, and `DELETE` requests (including file uploads and chunked bodies), routing via an NGINX-inspired configuration file, and executing CGI scripts.
+`webserv` is a non-blocking HTTP server written in C++98 (without external libraries) for the 42 School curriculum. Its goal is to implement core HTTP server mechanics — listening on multiple `interface:port` endpoints through a single `epoll` loop, serving static websites and directory listings, handling `GET`, `POST`, and `DELETE` requests (including file uploads and chunked bodies), routing via an NGINX-inspired configuration file, and executing CGI scripts.
 
 > **Status:** Configuration (`107` checks) and HTTP routing, static files, autoindex, uploads, and `DELETE` (`72` router + `58` upload checks) are implemented and tested. HTTP request parsing, networking, and CGI integration are not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
 
