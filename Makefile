@@ -11,6 +11,10 @@ SRC_CONFIG	:=	Config.cpp \
 				ServerConfig.cpp \
 				LocationConfig.cpp
 
+SRC_SERVER	:=	Poller.cpp \
+				ListenSocket.cpp \
+				Connection.cpp \
+				Server.cpp
 SRC_HTTP	:=	AutoIndex.cpp \
 				FileMethodHandler.cpp \
 				HttpResponse.cpp \
@@ -24,6 +28,7 @@ SRC_UTILS	:=	Logger.cpp \
 
 SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
 				$(addprefix $(SRC_DIR)/config/, $(SRC_CONFIG)) \
+				$(addprefix $(SRC_DIR)/server/, $(SRC_SERVER)) \
 				$(addprefix $(SRC_DIR)/http/, $(SRC_HTTP)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
 
@@ -32,6 +37,12 @@ HDR_CONFIG	:=	Config.hpp \
 				ServerConfig.hpp \
 				LocationConfig.hpp
 
+HDR_SERVER	:=	IEventHandler.hpp \
+				IRequestHandler.hpp \
+				Poller.hpp \
+				ListenSocket.hpp \
+				Connection.hpp \
+				Server.hpp
 HDR_HTTP	:=	AutoIndex.hpp \
 				FileMethodHandler.hpp \
 				HttpResponse.hpp \
@@ -44,6 +55,7 @@ HDR_UTILS	:=	Logger.hpp \
 				Utils.hpp
 
 HDR			:=	$(addprefix $(INC_DIR)/config/, $(HDR_CONFIG)) \
+				$(addprefix $(INC_DIR)/server/, $(HDR_SERVER)) \
 				$(addprefix $(INC_DIR)/http/, $(HDR_HTTP)) \
 				$(addprefix $(INC_DIR)/utils/, $(HDR_UTILS))
 
@@ -80,6 +92,7 @@ fclean: clean
 re: fclean
 	$(MAKE) all
 
+test: test-config test-poller test-connection test-server
 TEST_OBJ	:=	$(filter-out $(OBJ_DIR)/main.o, $(OBJ))
 
 test: test-config test-http
@@ -96,6 +109,25 @@ test-router: tests/http/router.cpp $(TEST_OBJ)
 test-upload: tests/http/upload.cpp $(TEST_OBJ)
 	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/upload.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_upload
 	$(VALGRIND) ./$(OBJ_DIR)/test_upload
+
+test-poller: $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
+	@mkdir -p $(OBJ_DIR)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/server/test_poller.cpp \
+		$(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o \
+		$(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_poller
+	./$(OBJ_DIR)/test_poller
+
+test-connection: $(filter-out $(OBJ_DIR)/main.o, $(OBJ))
+	@mkdir -p $(OBJ_DIR)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/server/test_connection.cpp \
+		$(filter-out $(OBJ_DIR)/main.o, $(OBJ)) -o $(OBJ_DIR)/test_connection
+	./$(OBJ_DIR)/test_connection
+
+test-server: $(NAME)
+	python3 tests/server/test_server.py ./$(NAME)
+
+test-valgrind: $(NAME)
+	python3 tests/server/test_server.py --valgrind ./$(NAME)
 
 setup:
 	git config core.hooksPath .githooks
@@ -115,4 +147,5 @@ format:
 
 -include $(DEP)
 
+.PHONY: all clean fclean re test test-config test-poller test-connection test-server test-valgrind setup format format-check
 .PHONY: all clean fclean re test test-config test-http test-router test-upload setup format
