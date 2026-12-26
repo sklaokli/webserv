@@ -15,7 +15,8 @@ LocationConfig::LocationConfig(const std::string& path)
     , _uploadEnable(false)
     , _uploadStore("")
     , _cgiExt()
-    , _clientMaxBodySize(0) {}
+    , _clientMaxBodySize(0)
+    , _hasClientMaxBodySize(false) {}
 
 const std::string& LocationConfig::getPath() const {
 	return _path;
@@ -108,6 +109,7 @@ void LocationConfig::addCgiExt(const std::string& ext,
 
 void LocationConfig::setClientMaxBodySize(std::size_t size) {
 	_clientMaxBodySize = size;
+	_hasClientMaxBodySize = true;
 }
 
 bool LocationConfig::isMethodAllowed(const std::string& method) const {
@@ -124,6 +126,10 @@ bool LocationConfig::hasRedirect() const {
 
 bool LocationConfig::hasCgi(const std::string& ext) const {
 	return !getCgiHandler(ext).empty();
+}
+
+bool LocationConfig::hasClientMaxBodySize() const {
+	return _hasClientMaxBodySize;
 }
 
 std::string LocationConfig::getCgiHandler(const std::string& ext) const {

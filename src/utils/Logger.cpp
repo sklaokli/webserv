@@ -1,4 +1,5 @@
 #include "utils/Logger.hpp"
+#include <cstring>
 #include <ctime>
 #include <iostream>
 
@@ -35,7 +36,9 @@ void Logger::log(Level level, const std::string& message) {
 	std::time_t now = std::time(NULL);
 	std::tm* t = std::localtime(&now);
 	char buffer[32];
-	std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", t);
+	if (!t || !std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", t)) {
+		std::strcpy(buffer, "0000-00-00 00:00:00");
+	}
 
 	std::ostream& out = (level == ERROR) ? std::cerr : std::cout;
 

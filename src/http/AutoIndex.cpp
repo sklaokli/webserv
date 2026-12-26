@@ -2,6 +2,7 @@
 #include "http/PathResolver.hpp"
 #include <algorithm>
 #include <cerrno>
+#include <cstddef>
 #include <ctime>
 #include <dirent.h>
 #include <iomanip>
@@ -37,7 +38,7 @@ std::string sizeText(const Entry& entry) {
 	if (S_ISDIR(entry.info.st_mode) || entry.info.st_size < 0) return "-";
 	const char* units[] = {"B", "KiB", "MiB", "GiB", "TiB"};
 	double size = static_cast<double>(entry.info.st_size);
-	size_t unit = 0;
+	std::size_t unit = 0;
 	while (size >= 1024.0 && unit < 4) {
 		size /= 1024.0;
 		++unit;
@@ -79,7 +80,7 @@ int AutoIndex::generate(int directoryFd, const std::string& urlPath,
 		}
 		Entry entry;
 		entry.name = item->d_name;
-		if (entry.name == "." || entry.name == "..") continue;
+		if (entry.name.empty() || entry.name[0] == '.') continue;
 		FileHandle child;
 		int status =
 		    PathResolver::openChild(directoryFd, entry.name, child, entry.info);
@@ -108,13 +109,13 @@ int AutoIndex::generate(int directoryFd, const std::string& urlPath,
 	    << "</tr></thead><tbody>\n";
 
 	if (baseUrl.size() > 1) {
-		size_t slash = baseUrl.find_last_of('/', baseUrl.size() - 2);
+		std::size_t slash = baseUrl.find_last_of('/', baseUrl.size() - 2);
 		std::string parent =
 		    (slash == std::string::npos) ? "/" : baseUrl.substr(0, slash + 1);
 		out << "<tr><td><a href=\"" << PathResolver::encodePath(parent)
 		    << "\">../</a></td><td>-</td><td>-</td></tr>\n";
 	}
-	for (size_t i = 0; i < entries.size(); ++i) {
+	for (std::size_t i = 0; i < entries.size(); ++i) {
 		std::string name = entries[i].name;
 		if (S_ISDIR(entries[i].info.st_mode)) name += "/";
 		out << "<tr><td><a href=\"" << PathResolver::encodePath(baseUrl + name)

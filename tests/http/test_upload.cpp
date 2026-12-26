@@ -30,9 +30,7 @@ using TestHarness::writeBytes;
 
 static std::string headerValue(const HttpResponse& res,
                                const std::string& key) {
-	std::map<std::string, std::string>::const_iterator it =
-	    res.headers.find(key);
-	return it == res.headers.end() ? "" : it->second;
+	return res.getHeader(key);
 }
 
 struct Fixture {
@@ -91,9 +89,19 @@ struct Fixture {
 		     << "        upload_store " << uploads << ";\n"
 		     << "    }\n"
 		     << "    location /eval-upload {\n"
-		     << "        allow_methods POST DELETE;\n"
+		     << "        allow_methods GET POST DELETE;\n"
 		     << "        upload_enable on;\n"
 		     << "        upload_store " << evalStore << ";\n"
+		     << "    }\n"
+		     << "    location /unlimited {\n"
+		     << "        allow_methods POST DELETE;\n"
+		     << "        client_max_body_size 0;\n"
+		     << "        upload_enable on;\n"
+		     << "        upload_store " << uploads << ";\n"
+		     << "    }\n"
+		     << "    location /put_test {\n"
+		     << "        allow_methods GET PUT DELETE;\n"
+		     << "        alias " << aliasDir << ";\n"
 		     << "    }\n"
 		     << "    location /small {\n"
 		     << "        allow_methods POST DELETE;\n"
@@ -286,6 +294,8 @@ static void testMultipartParserAndUpload(const ServerConfig& server,
 	                               "multipart/form-data; boundary=\"a--a\"",
 	                               overlapBody, server);
 	checkInt(ov.response.status, 201, "overlapping boundary multi-file -> 201");
+	checkStr(headerValue(ov.response, "X-Content-Type-Options"), "nosniff",
+	         "multi-file nosniff header");
 	checkContains(ov.response.body,
 	              "/uploads/overlap.bin\n/uploads/empty.txt\n",
 	              "multi-file response lists URLs");
@@ -367,12 +377,52 @@ static void testDeleteHandler(const ServerConfig& server, const Fixture& fix) {
 	    Router::route("POST", "/eval-upload/item.bin",
 	                  "application/octet-stream", "evaldata", server);
 	checkInt(evalUp.response.status, 201, "eval-upload POST -> 201");
+	RouteResult evalGet =
+	    Router::route("GET", headerValue(evalUp.response, "Location"), server);
+	checkInt(evalGet.response.status, 200,
+	         "GET via upload_store Location -> 200");
+	checkStr(evalGet.response.body, "evaldata", "GET upload_store body");
 	RouteResult evalDel = Router::route(
 	    "DELETE", headerValue(evalUp.response, "Location"), "", "", server);
 	checkInt(evalDel.response.status, 204,
 	         "DELETE via upload_store Location -> 204");
 	checkBool(pathExists(fix.evalStore + "/item.bin"), false,
 	          "eval_store file removed");
+
+	// client_max_body_size 0 on location overrides server 1M limit
+	const std::string bigBody(1048576 + 16, 'A');
+	RouteResult unlim =
+	    Router::route("POST", "/unlimited/big.bin", "application/octet-stream",
+	                  bigBody, server);
+	checkInt(unlim.response.status, 201, "location max_body 0 overrides 1M");
+	checkInt(Router::route("DELETE", "/unlimited/big.bin", "", "", server)
+	             .response.status,
+	         204, "cleanup unlimited upload");
+
+	// Dotfile upload blocked
+	checkInt(Router::route("POST", "/uploads/.env", "application/octet-stream",
+	                       "SECRET=1", server)
+	             .response.status,
+	         403, "dotfile raw upload blocked 403");
+
+	// PUT create, overwrite, and security checks
+	RouteResult putNew = Router::route("PUT", "/put_test/created.txt",
+	                                   "text/plain", "first", server);
+	checkInt(putNew.response.status, 201, "PUT new file -> 201");
+	checkStr(readBytes(fix.aliasDir + "/created.txt"), "first",
+	         "PUT new file bytes");
+	RouteResult putOver = Router::route("PUT", "/put_test/created.txt",
+	                                    "text/plain", "second", server);
+	checkInt(putOver.response.status, 200, "PUT overwrite -> 200");
+	checkStr(readBytes(fix.aliasDir + "/created.txt"), "second",
+	         "PUT overwrite bytes");
+	checkInt(
+	    Router::route("PUT", "/put_test/.hidden", "text/plain", "x", server)
+	        .response.status,
+	    403, "PUT dotfile blocked 403");
+	checkInt(Router::route("PUT", "/put_test/", "text/plain", "x", server)
+	             .response.status,
+	         403, "PUT trailing slash blocked 403");
 
 	checkInt(Router::route("DELETE", "/files/delme.txt", "", "", server)
 	             .response.status,

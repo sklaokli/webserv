@@ -1,5 +1,6 @@
 #include "http/MimeTypes.hpp"
 #include <cctype>
+#include <cstddef>
 #include <map>
 
 namespace {
@@ -40,15 +41,15 @@ std::map<std::string, std::string> makeTypes() {
 
 std::string MimeTypes::lookup(const std::string& path) {
 	static const std::map<std::string, std::string> types = makeTypes();
-	size_t dot = path.find_last_of('.');
-	size_t slash = path.find_last_of('/');
+	std::size_t dot = path.find_last_of('.');
+	std::size_t slash = path.find_last_of('/');
 	if (dot == std::string::npos || dot + 1 >= path.size() ||
 	    (slash != std::string::npos && dot <= slash + 1) ||
 	    (slash == std::string::npos && dot == 0)) {
 		return "application/octet-stream";
 	}
 	std::string ext = path.substr(dot + 1);
-	for (size_t i = 0; i < ext.size(); ++i) {
+	for (std::size_t i = 0; i < ext.size(); ++i) {
 		ext[i] =
 		    static_cast<char>(std::tolower(static_cast<unsigned char>(ext[i])));
 	}

@@ -40,6 +40,7 @@ public:
 	bool isMethodAllowed(const std::string&) const;
 	bool hasRedirect() const;
 	bool hasCgi(const std::string&) const;
+	bool hasClientMaxBodySize() const;
 	std::string getCgiHandler(const std::string&) const;
 
 	static bool isValidRedirectCode(int);
@@ -59,6 +60,7 @@ private:
 	std::string _uploadStore;
 	CgiMap _cgiExt;
 	std::size_t _clientMaxBodySize;
+	bool _hasClientMaxBodySize;
 };
 
 #endif
