@@ -1,68 +1,19 @@
 #include "cgi/CgiHandler.hpp"
+#include "common/TestHarness.hpp"
 #include "utils/Utils.hpp"
+#include <csignal>
 #include <cstddef>
 #include <ctime>
-#include <iomanip>
-#include <iostream>
-#include <signal.h>
 #include <string>
 #include <sys/epoll.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
-static int gPassed = 0;
-static int gFailed = 0;
-static bool gDetails = false;
-static std::size_t gNameWidth = 22;
-
-static void beginCase(const std::string& name) {
-	if (gDetails) {
-		std::cout << name << "\n  Checks\n";
-	} else {
-		std::cout << std::left << std::setw(static_cast<int>(gNameWidth))
-		          << name;
-	}
-}
-
-static void endCase() {
-	std::cout << "\n";
-	if (gDetails) std::cout << "\n";
-}
-
-static void report(bool ok, const std::string& label,
-                   const std::string& expected, const std::string& actual) {
-	if (ok) {
-		++gPassed;
-	} else {
-		++gFailed;
-	}
-	const char* marker = ok ? "[OK]" : "[KO]";
-	if (!gDetails) {
-		std::cout << "  " << marker;
-		return;
-	}
-	std::size_t width = 21;
-	if (label.size() > width) width = label.size();
-	std::cout << "    " << marker << " " << std::left
-	          << std::setw(static_cast<int>(width)) << label
-	          << "  expected: " << expected << "\n"
-	          << std::string(width + 11, ' ') << "actual:   " << actual << "\n";
-}
-
-static void checkBool(bool actual, bool expected, const std::string& label) {
-	report(actual == expected, label, expected ? "true" : "false",
-	       actual ? "true" : "false");
-}
-
-static void checkStr(const std::string& actual, const std::string& expected,
-                     const std::string& label) {
-	report(actual == expected, label, expected, actual);
-}
-
-static void checkInt(int actual, int expected, const std::string& label) {
-	report(actual == expected, label, Utils::toString(expected),
-	       Utils::toString(actual));
-}
+using TestHarness::beginCase;
+using TestHarness::checkBool;
+using TestHarness::checkInt;
+using TestHarness::checkStr;
+using TestHarness::endCase;
 
 static bool runCgi(CgiHandler& handler, const std::string& interpreter,
                    const CgiHandler::Request& request, int timeoutSeconds,
@@ -280,22 +231,11 @@ static void testTimeoutAndNoZombie() {
 }
 
 int main(int argc, char** argv) {
-	if (argc == 2) {
-		const std::string arg = argv[1];
-		if (arg == "--details" || arg == "--verbose") {
-			gDetails = true;
-		} else if (arg != "--compact" && arg != "--named") {
-			std::cerr << "Usage: " << argv[0] << " [--compact|--details]\n";
-			return 2;
-		}
-	} else if (argc > 2) {
-		std::cerr << "Usage: " << argv[0] << " [--compact|--details]\n";
-		return 2;
-	}
+	if (!TestHarness::parseArgs(argc, argv)) return 2;
 
-	signal(SIGPIPE, SIG_IGN);
+	std::signal(SIGPIPE, SIG_IGN);
 
-	std::cout << "[webserv cgi]\n\n";
+	TestHarness::beginSuite("webserv cgi", 22, 21);
 	testGetAndHeaders();
 	testLargeBodyNoDeadlock();
 	testRelativePathChdir();
@@ -304,7 +244,5 @@ int main(int argc, char** argv) {
 	testBadInterpreter();
 	testTimeoutAndNoZombie();
 
-	if (!gDetails) std::cout << "\n";
-	std::cout << gPassed << " OK, " << gFailed << " KO\n";
-	return gFailed == 0 ? 0 : 1;
+	return TestHarness::finishSuite();
 }

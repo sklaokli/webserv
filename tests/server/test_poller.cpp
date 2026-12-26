@@ -1,62 +1,70 @@
+#include "common/TestHarness.hpp"
 #include "server/Poller.hpp"
-#include <cassert>
 #include <fcntl.h>
-#include <iostream>
 #include <stdexcept>
 #include <sys/epoll.h>
 #include <unistd.h>
 #include <vector>
 
+using TestHarness::beginCase;
+using TestHarness::checkBool;
+using TestHarness::checkInt;
+using TestHarness::endCase;
+
 static void testSingletonAndCloexec() {
+	beginCase("singleton_and_cloexec");
 	Poller& p1 = Poller::getInstance();
 	Poller& p2 = Poller::getInstance();
-	assert(&p1 == &p2);
-	assert(p1.isOpen());
-	assert(p1.getFd() >= 0);
+	checkBool(&p1 == &p2, true, "singleton identity");
+	checkBool(p1.isOpen(), true, "isOpen");
+	checkBool(p1.getFd() >= 0, true, "valid epoll fd");
 
-	int flags = ::fcntl(p1.getFd(), F_GETFD);
-	assert(flags >= 0);
-	assert((flags & FD_CLOEXEC) != 0);
+	const int flags = ::fcntl(p1.getFd(), F_GETFD);
+	checkBool(flags >= 0 && (flags & FD_CLOEXEC) != 0, true, "FD_CLOEXEC set");
+	endCase();
 }
 
 static void testAddWaitModifyRemove() {
+	beginCase("add_wait_modify_remove");
 	Poller& poller = Poller::getInstance();
 	int pipefd[2];
-	assert(::pipe(pipefd) == 0);
+	checkInt(::pipe(pipefd), 0, "pipe created");
 
 	std::vector<struct epoll_event> events;
 
 	poller.add(pipefd[0], EPOLLIN);
-	assert(poller.wait(events, 10) == 0);
+	checkInt(poller.wait(events, 10), 0, "idle wait returns 0");
 
 	const char byte = 'x';
-	assert(::write(pipefd[1], &byte, 1) == 1);
+	checkInt(static_cast<int>(::write(pipefd[1], &byte, 1)), 1, "write pipe");
 
 	int ready = poller.wait(events, 100);
-	assert(ready == 1);
-	assert(events[0].data.fd == pipefd[0]);
-	assert((events[0].events & EPOLLIN) != 0);
+	checkBool(ready == 1 && events[0].data.fd == pipefd[0] &&
+	              (events[0].events & EPOLLIN) != 0,
+	          true, "EPOLLIN triggered");
 
 	char buf = 0;
-	assert(::read(pipefd[0], &buf, 1) == 1);
-	assert(buf == 'x');
+	checkBool(::read(pipefd[0], &buf, 1) == 1 && buf == 'x', true,
+	          "read byte matches");
 
 	poller.add(pipefd[1], EPOLLIN);
 	poller.modify(pipefd[1], EPOLLOUT);
 	ready = poller.wait(events, 100);
-	assert(ready == 1);
-	assert(events[0].data.fd == pipefd[1]);
-	assert((events[0].events & EPOLLOUT) != 0);
+	checkBool(ready == 1 && events[0].data.fd == pipefd[1] &&
+	              (events[0].events & EPOLLOUT) != 0,
+	          true, "EPOLLOUT after modify");
 
 	poller.remove(pipefd[0]);
 	poller.remove(pipefd[1]);
-	assert(poller.wait(events, 10) == 0);
+	checkInt(poller.wait(events, 10), 0, "no events after remove");
 
 	::close(pipefd[0]);
 	::close(pipefd[1]);
+	endCase();
 }
 
 static void testErrorHandlingAndClose() {
+	beginCase("errors_close_and_reopen");
 	Poller& poller = Poller::getInstance();
 	bool threw = false;
 	try {
@@ -64,10 +72,10 @@ static void testErrorHandlingAndClose() {
 	} catch (const std::runtime_error&) {
 		threw = true;
 	}
-	assert(threw);
+	checkBool(threw, true, "add invalid fd throws");
 
 	int pipefd[2];
-	assert(::pipe(pipefd) == 0);
+	checkInt(::pipe(pipefd), 0, "pipe created");
 	poller.add(pipefd[0], EPOLLIN);
 
 	threw = false;
@@ -76,7 +84,7 @@ static void testErrorHandlingAndClose() {
 	} catch (const std::runtime_error&) {
 		threw = true;
 	}
-	assert(threw);
+	checkBool(threw, true, "duplicate add throws");
 
 	poller.remove(pipefd[0]);
 	::close(pipefd[0]);
@@ -84,8 +92,8 @@ static void testErrorHandlingAndClose() {
 
 	poller.close();
 	poller.close();
-	assert(!poller.isOpen());
-	assert(poller.getFd() == -1);
+	checkBool(!poller.isOpen() && poller.getFd() == -1, true,
+	          "idempotent close");
 
 	std::vector<struct epoll_event> events;
 	threw = false;
@@ -94,18 +102,21 @@ static void testErrorHandlingAndClose() {
 	} catch (const std::runtime_error&) {
 		threw = true;
 	}
-	assert(threw);
+	checkBool(threw, true, "wait after close throws");
 
 	poller.open();
-	assert(poller.isOpen());
-	assert(poller.getFd() >= 0);
+	checkBool(poller.isOpen() && poller.getFd() >= 0, true,
+	          "reopen after close");
 	poller.close();
+	endCase();
 }
 
-int main() {
+int main(int argc, char** argv) {
+	if (!TestHarness::parseArgs(argc, argv)) return 2;
+
+	TestHarness::beginSuite("webserv poller", 24, 24);
 	testSingletonAndCloexec();
 	testAddWaitModifyRemove();
 	testErrorHandlingAndClose();
-	std::cout << "[test_poller] All tests passed." << std::endl;
-	return 0;
+	return TestHarness::finishSuite();
 }
