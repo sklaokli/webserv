@@ -148,6 +148,27 @@ void makeDir(const std::string& path) {
 		throw std::runtime_error("mkdir failed: " + path);
 }
 
+void copyTree(const std::string& src, const std::string& dst) {
+	struct stat info;
+	if (lstat(src.c_str(), &info) != 0)
+		throw std::runtime_error("copyTree stat failed: " + src);
+	if (S_ISDIR(info.st_mode)) {
+		makeDir(dst);
+		DIR* dir = opendir(src.c_str());
+		if (dir == NULL)
+			throw std::runtime_error("copyTree opendir failed: " + src);
+		struct dirent* entry;
+		while ((entry = readdir(dir)) != NULL) {
+			const std::string name = entry->d_name;
+			if (name == "." || name == ".." || name == ".gitkeep") continue;
+			copyTree(src + "/" + name, dst + "/" + name);
+		}
+		closedir(dir);
+	} else if (S_ISREG(info.st_mode)) {
+		writeBytes(dst, readBytes(src));
+	}
+}
+
 void writeBytes(const std::string& path, const std::string& data) {
 	std::ofstream out(path.c_str(), std::ios::out | std::ios::binary);
 	if (!out) throw std::runtime_error("writeBytes failed: " + path);

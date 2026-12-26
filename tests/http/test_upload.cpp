@@ -54,27 +54,17 @@ struct Fixture {
 		secret = base + "/secret.txt";
 		confPath = base + "/test.conf";
 
-		makeDir(base);
-		makeDir(root);
+		TestHarness::copyTree("tests/http/fixtures/upload", base);
 		makeDir(uploads);
 		makeDir(uploads + "/sub");
-		makeDir(root + "/files");
 		makeDir(root + "/files/sub");
-		makeDir(root + "/cgi-bin");
 		makeDir(evalStore);
-		makeDir(roStore);
-		makeDir(aliasDir);
 
-		writeBytes(secret, "OUTSIDE SECRET");
 		if (symlink(secret.c_str(), (uploads + "/outside_link").c_str()) != 0)
 			throw std::runtime_error("symlink failed");
 		if (mkfifo((uploads + "/pipe").c_str(), 0600) != 0)
 			throw std::runtime_error("mkfifo failed");
-		writeBytes(root + "/files/delme.txt", "delete via root");
-		writeBytes(aliasDir + "/adel.txt", "delete via alias");
-		writeBytes(roStore + "/locked.txt", "cannot delete");
 		chmod(roStore.c_str(), 0500);
-		writeBytes(root + "/cgi-bin/run.py", "print('hi')");
 
 		std::map<std::string, std::string> vars;
 		vars["BASE"] = base;

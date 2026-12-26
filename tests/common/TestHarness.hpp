@@ -27,6 +27,7 @@ void checkNotContains(const std::string& haystack, const std::string& needle,
 int finishSuite();
 
 void makeDir(const std::string& path);
+void copyTree(const std::string& src, const std::string& dst);
 void writeBytes(const std::string& path, const std::string& data);
 std::string readBytes(const std::string& path);
 bool pathExists(const std::string& path);

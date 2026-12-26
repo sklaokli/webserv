@@ -49,49 +49,25 @@ struct Fixture {
 		secret = base + "/secret.txt";
 		confPath = base + "/test.conf";
 
-		makeDir(base);
-		makeDir(root);
-		makeDir(alias);
-		const char* dirs[] = {"assets",
-		                      "listing",
-		                      "listing/sub",
-		                      "off",
-		                      "indexed",
-		                      "restricted",
-		                      "private",
-		                      "cgidir",
-		                      "bad-index",
-		                      "dir-index",
-		                      "dir-index/index.html",
-		                      "alias2"};
-		for (std::size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); ++i)
-			makeDir(root + "/" + dirs[i]);
+		TestHarness::copyTree("tests/http/fixtures/router", base);
+		const char* emptyDirs[] = {"off", "restricted", "bad-index",
+		                           "dir-index", "dir-index/index.html"};
+		for (std::size_t i = 0; i < sizeof(emptyDirs) / sizeof(emptyDirs[0]);
+		     ++i) {
+			makeDir(root + "/" + emptyDirs[i]);
+		}
 
-		writeBytes(root + "/index.html", "<h1>home</h1>");
+		// Dotfiles, special-char names, binary payloads, and OS-only artifacts.
 		writeBytes(root + "/.html", "dotfile");
 		writeBytes(root + "/.hidden.html", "hidden html");
 		writeBytes(root + "/.py", "dotfile py");
-		writeBytes(root + "/alias2/page.txt", "not aliased");
-		writeBytes(root + "/assets/theme.css", "body { color: red; }");
-		writeBytes(root + "/assets/app.js", "let hello = true;");
 		binarySample.assign("\x89PNG\r\n\x1a\n\x00\x01\xff\xfe", 12);
 		writeBytes(root + "/assets/image.PNG", binarySample);
 		writeBytes(root + "/assets/unknown.blob",
 		           std::string("\x00\xff\x01", 3));
-		writeBytes(root + "/custom404.html", "<h1>custom missing</h1>");
-		writeBytes(root + "/custom405.html", "<h1>custom method</h1>");
-		writeBytes(root + "/indexed/home.html", "configured index");
-		writeBytes(root + "/indexed/index.html", "wrong index");
-		writeBytes(root + "/cgidir/index.py", "CGI SOURCE SECRET");
-		writeBytes(root + "/script.py", "CGI SOURCE SECRET");
-		writeBytes(alias + "/file.txt", "alias content");
-		writeBytes(alias + "/index.html", "alias index");
-		writeBytes(alias + "/youpi.bla", "CGI BLA");
 		writeBytes(root + "/listing/a <&\"?#%.txt", "special file");
 		writeBytes(root + "/listing/.env", "SECRET=1");
 		writeBytes(root + "/listing/large.txt", std::string(2048, 'x'));
-		writeBytes(root + "/listing/sub/index.html", "subdirectory index");
-		writeBytes(secret, "OUTSIDE SECRET");
 
 		if (symlink(secret.c_str(), (root + "/leak").c_str()) != 0 ||
 		    symlink(base.c_str(), (root + "/escape").c_str()) != 0 ||
@@ -106,9 +82,7 @@ struct Fixture {
 		}
 		if (mkfifo((root + "/pipe").c_str(), 0600) != 0)
 			throw std::runtime_error("mkfifo failed");
-		writeBytes(root + "/denied.txt", "hidden");
 		chmod((root + "/denied.txt").c_str(), 0);
-		writeBytes(root + "/private/secret.txt", "private");
 		chmod((root + "/private").c_str(), 0600);
 
 		std::map<std::string, std::string> vars;
