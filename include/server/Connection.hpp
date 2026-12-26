@@ -23,6 +23,7 @@ public:
 	virtual uint32_t getDesiredEvents() const;
 	virtual bool handleEvent(uint32_t events);
 	virtual bool isTimedOut(std::time_t now, std::time_t timeoutSec) const;
+	virtual void onTimeout();
 
 	void queueResponse(const std::string& data, bool closeAfter);
 	void touch();

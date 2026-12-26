@@ -1,4 +1,6 @@
 #include "cgi/CgiHandler.hpp"
+#include "http/PathResolver.hpp"
+#include "http/Router.hpp"
 #include "utils/Utils.hpp"
 #include <cctype>
 #include <cstdlib>
@@ -130,37 +132,47 @@ pid_t CgiHandler::getPid() const {
 }
 
 void CgiHandler::writeInput() {
-	if (_stdinFd < 0) return;
-	if (_inputOffset >= _input.size()) {
-		closeFd(_stdinFd);
-		return;
-	}
+	if (!stepWrite()) closeStdin();
+}
+
+void CgiHandler::readOutput() {
+	if (!stepRead()) finishRead();
+}
+
+bool CgiHandler::stepWrite() {
+	if (_stdinFd < 0) return false;
+	if (_inputOffset >= _input.size()) return false;
 	const ssize_t written = write(_stdinFd, _input.data() + _inputOffset,
 	                              _input.size() - _inputOffset);
 	if (written <= 0) {
 		if (written < 0) _failed = true;
-		closeFd(_stdinFd);
-		return;
+		return false;
 	}
 	_inputOffset += static_cast<std::size_t>(written);
-	if (_inputOffset >= _input.size()) {
-		closeFd(_stdinFd);
-	}
+	return _inputOffset < _input.size();
 }
 
-void CgiHandler::readOutput() {
-	if (_stdoutFd < 0) return;
+void CgiHandler::closeStdin() {
+	closeFd(_stdinFd);
+}
+
+bool CgiHandler::stepRead() {
+	if (_stdoutFd < 0) return false;
 	char buffer[READ_BUFFER_SIZE];
 	const ssize_t bytes = read(_stdoutFd, buffer, sizeof(buffer));
 	if (bytes <= 0) {
 		if (bytes < 0) _failed = true;
-		closeFd(_stdinFd);
-		closeFd(_stdoutFd);
-		reap();
-		_finished = true;
-		return;
+		return false;
 	}
 	_rawOutput.append(buffer, static_cast<std::size_t>(bytes));
+	return true;
+}
+
+void CgiHandler::finishRead() {
+	closeFd(_stdinFd);
+	closeFd(_stdoutFd);
+	reap();
+	_finished = true;
 }
 
 bool CgiHandler::isFinished() const {
@@ -372,5 +384,46 @@ CgiHandler::Response CgiHandler::badGateway() {
 	Response response;
 	response.statusCode = 502;
 	response.statusReason = "Bad Gateway";
+	return response;
+}
+
+int CgiHandler::validateScript(const std::string& base,
+                               const std::string& relativePath,
+                               std::string& resolvedPath) {
+	resolvedPath.clear();
+	FileHandle file;
+	struct stat info;
+	const int status =
+	    PathResolver::openBeneath(base, relativePath, file, info);
+	if (status != 200) return status;
+	if (!S_ISREG(info.st_mode)) return 403;
+	std::string joined = base;
+	if (!joined.empty() && joined[joined.size() - 1] == '/' &&
+	    !relativePath.empty() && relativePath[0] == '/') {
+		joined.erase(joined.size() - 1);
+	} else if (!joined.empty() && joined[joined.size() - 1] != '/' &&
+	           !relativePath.empty() && relativePath[0] != '/') {
+		joined += '/';
+	}
+	joined += relativePath;
+	resolvedPath = joined;
+	return 200;
+}
+
+HttpResponse CgiHandler::toHttpResponse(const Response& cgiResponse,
+                                        const ServerConfig& server) {
+	if (cgiResponse.statusCode == 502 && cgiResponse.headers.empty() &&
+	    cgiResponse.body.empty()) {
+		return Router::error(502, server);
+	}
+	HttpResponse response(cgiResponse.statusCode);
+	for (std::size_t i = 0; i < cgiResponse.headers.size(); ++i) {
+		response.addHeader(cgiResponse.headers[i].first,
+		                   cgiResponse.headers[i].second);
+	}
+	if (!response.hasHeader("Content-Type") && !cgiResponse.body.empty()) {
+		response.setHeader("Content-Type", "text/html; charset=utf-8");
+	}
+	response.body = cgiResponse.body;
 	return response;
 }

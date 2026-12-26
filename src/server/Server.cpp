@@ -10,6 +10,7 @@
 #include <csignal>
 #include <exception>
 #include <stdexcept>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static volatile sig_atomic_t g_running = 1;
@@ -23,6 +24,7 @@ Server::Server(const Config& config)
     , _handlers()
     , _registeredEvents()
     , _pendingClose()
+    , _pendingDelete()
     , _lastTimeoutCheck(std::time(NULL)) {
 	initSignals();
 	try {
@@ -78,38 +80,47 @@ void Server::initSockets() {
 }
 
 void Server::run() {
-	Poller& poller = Poller::getInstance();
-	std::vector<struct epoll_event> events(MAX_EVENTS);
-
 	Logger::info("Server event loop started");
 	while (g_running) {
-		int ready = poller.wait(events, EPOLL_TIMEOUT_MS);
-		if (!g_running) {
-			break;
-		}
-		if (ready > 0) {
-			for (int i = 0; i < ready; ++i) {
-				int fd = events[i].data.fd;
-				std::map<int, IEventHandler*>::iterator it = _handlers.find(fd);
-				if (it == _handlers.end()) {
-					continue;
-				}
-				const bool keepOpen = it->second->handleEvent(events[i].events);
-				if (!keepOpen) {
-					scheduleClose(fd);
-				} else {
-					syncEvents(fd);
-				}
-				flushPendingCloses();
-			}
-		}
-		checkTimeouts();
+		pollOnce(EPOLL_TIMEOUT_MS);
 	}
 	shutdown();
 }
 
+void Server::pollOnce(int timeoutMs) {
+	Poller& poller = Poller::getInstance();
+	std::vector<struct epoll_event> events(MAX_EVENTS);
+
+	int ready = poller.wait(events, timeoutMs);
+	if (!g_running) {
+		return;
+	}
+	if (ready > 0) {
+		for (int i = 0; i < ready; ++i) {
+			int fd = events[i].data.fd;
+			std::map<int, IEventHandler*>::iterator it = _handlers.find(fd);
+			if (it == _handlers.end()) {
+				continue;
+			}
+			const bool keepOpen = it->second->handleEvent(events[i].events);
+			if (!keepOpen) {
+				scheduleClose(fd);
+			} else {
+				syncEvents(fd);
+			}
+			flushPendingCloses();
+		}
+	}
+	checkTimeouts();
+	reapZombies();
+}
+
 void Server::shutdown() {
 	_pendingClose.clear();
+	for (std::size_t i = 0; i < _pendingDelete.size(); ++i) {
+		delete _pendingDelete[i];
+	}
+	_pendingDelete.clear();
 	Poller& poller = Poller::getInstance();
 
 	for (std::map<int, IEventHandler*>::reverse_iterator it =
@@ -121,6 +132,7 @@ void Server::shutdown() {
 	_handlers.clear();
 	_registeredEvents.clear();
 	poller.close();
+	reapZombies();
 }
 
 void Server::registerHandler(IEventHandler* handler) {
@@ -132,6 +144,18 @@ void Server::registerHandler(IEventHandler* handler) {
 	Poller::getInstance().add(fd, events);
 	_handlers[fd] = handler;
 	_registeredEvents[fd] = events;
+}
+
+void Server::detachHandler(int fd) {
+	std::map<int, IEventHandler*>::iterator it = _handlers.find(fd);
+	if (it == _handlers.end()) {
+		return;
+	}
+	IEventHandler* handler = it->second;
+	Poller::getInstance().remove(fd);
+	_registeredEvents.erase(fd);
+	_handlers.erase(it);
+	_pendingDelete.push_back(handler);
 }
 
 void Server::onAccept(int fd, const std::string& ip, int port,
@@ -187,7 +211,7 @@ IEventHandler* Server::createConnection(int fd, const std::string& ip, int port,
 
 void Server::flushPendingCloses() {
 	Poller& poller = Poller::getInstance();
-	while (!_pendingClose.empty()) {
+	while (!_pendingClose.empty() || !_pendingDelete.empty()) {
 		std::vector<int> closing;
 		closing.swap(_pendingClose);
 		for (std::size_t i = 0; i < closing.size(); ++i) {
@@ -202,6 +226,11 @@ void Server::flushPendingCloses() {
 			_handlers.erase(it);
 			delete handler;
 		}
+		std::vector<IEventHandler*> deleting;
+		deleting.swap(_pendingDelete);
+		for (std::size_t i = 0; i < deleting.size(); ++i) {
+			delete deleting[i];
+		}
 	}
 }
 
@@ -212,13 +241,30 @@ void Server::checkTimeouts() {
 	}
 	_lastTimeoutCheck = now;
 
+	std::vector<int> timedOut;
 	for (std::map<int, IEventHandler*>::const_iterator it = _handlers.begin();
 	     it != _handlers.end(); ++it) {
 		if (it->second->isTimedOut(now, CLIENT_TIMEOUT_SEC)) {
-			Logger::info("Disconnecting idle client fd=" +
-			             Utils::toString(it->first));
-			scheduleClose(it->first);
+			timedOut.push_back(it->first);
+		}
+	}
+	for (std::size_t i = 0; i < timedOut.size(); ++i) {
+		const int fd = timedOut[i];
+		std::map<int, IEventHandler*>::iterator it = _handlers.find(fd);
+		if (it == _handlers.end()) {
+			continue;
+		}
+		it->second->onTimeout();
+		if (_handlers.find(fd) != _handlers.end()) {
+			Logger::info("Disconnecting idle client fd=" + Utils::toString(fd));
+			scheduleClose(fd);
 		}
 	}
 	flushPendingCloses();
+}
+
+void Server::reapZombies() {
+	int status = 0;
+	while (::waitpid(-1, &status, WNOHANG) > 0) {
+	}
 }

@@ -1,0 +1,10 @@
+server {
+    listen {{PORT}};
+    host 127.0.0.1;
+    root {{ROOT}};
+    location / {
+        allow_methods GET POST;
+        cgi_ext .py /usr/bin/python3;
+        cgi_ext .sh /bin/sh;
+    }
+}

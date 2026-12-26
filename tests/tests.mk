@@ -23,8 +23,8 @@ $(OBJ_DIR)/test_router: $(TEST_DIR)/http/test_router.cpp $(TEST_HARNESS_OBJ) $(T
 $(OBJ_DIR)/test_upload: $(TEST_DIR)/http/test_upload.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ)
 	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(TEST_OBJ) -o $@
 
-$(OBJ_DIR)/test_cgi: $(TEST_DIR)/cgi/test_cgi.cpp $(TEST_HARNESS_OBJ) $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o
-	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o -o $@
+$(OBJ_DIR)/test_cgi: $(TEST_DIR)/cgi/test_cgi.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ)
+	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(TEST_OBJ) -o $@
 
 $(OBJ_DIR)/test_poller: $(TEST_DIR)/server/test_poller.cpp $(TEST_HARNESS_OBJ) $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
 	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o -o $@

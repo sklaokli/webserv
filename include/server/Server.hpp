@@ -17,9 +17,11 @@ public:
 	virtual ~Server();
 
 	void run();
+	void pollOnce(int timeoutMs);
 	void shutdown();
 
 	void registerHandler(IEventHandler* handler);
+	void detachHandler(int fd);
 	void onAccept(int fd, const std::string& ip, int port,
 	              const ListenSocket* listener);
 	void scheduleClose(int fd);
@@ -44,11 +46,13 @@ private:
 	void initSockets();
 	void flushPendingCloses();
 	void checkTimeouts();
+	void reapZombies();
 
 	const Config& _config;
 	std::map<int, IEventHandler*> _handlers;
 	std::map<int, uint32_t> _registeredEvents;
 	std::vector<int> _pendingClose;
+	std::vector<IEventHandler*> _pendingDelete;
 	std::time_t _lastTimeoutCheck;
 };
 

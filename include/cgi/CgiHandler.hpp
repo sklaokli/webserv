@@ -1,6 +1,8 @@
 #ifndef CGIHANDLER_HPP
 #define CGIHANDLER_HPP
 
+#include "config/ServerConfig.hpp"
+#include "http/HttpResponse.hpp"
 #include <cstddef>
 #include <ctime>
 #include <string>
@@ -49,12 +51,22 @@ public:
 	pid_t getPid() const;
 	void writeInput();
 	void readOutput();
+	bool stepWrite();
+	void closeStdin();
+	bool stepRead();
+	void finishRead();
 	bool isFinished() const;
 	bool hasFailed() const;
 	bool hasTimedOut(std::time_t now, int timeoutSeconds) const;
 	void reap();
 	void terminate();
 	Response buildResponse() const;
+
+	static int validateScript(const std::string& base,
+	                          const std::string& relativePath,
+	                          std::string& resolvedPath);
+	static HttpResponse toHttpResponse(const Response& cgiResponse,
+	                                   const ServerConfig& server);
 
 private:
 	enum { READ_BUFFER_SIZE = 4096 };
