@@ -81,6 +81,8 @@ bool Connection::isTimedOut(std::time_t now, std::time_t timeoutSec) const {
 	return (now - _lastActivity) >= timeoutSec;
 }
 
+void Connection::onTimeout() {}
+
 void Connection::queueResponse(const std::string& data, bool closeAfter) {
 	_writeBuffer.append(data);
 	_state = closeAfter ? CLOSING : WRITING;

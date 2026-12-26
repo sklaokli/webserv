@@ -148,6 +148,8 @@ bool ListenSocket::isTimedOut(std::time_t now, std::time_t timeoutSec) const {
 	return false;
 }
 
+void ListenSocket::onTimeout() {}
+
 int ListenSocket::acceptConnection(std::string& outIp, int& outPort) const {
 	struct sockaddr_in addr;
 	socklen_t addrLen = sizeof(addr);

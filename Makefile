@@ -6,7 +6,8 @@ INC_DIR		:=	include
 
 SRC_MAIN	:=	main.cpp
 
-SRC_CGI		:=	CgiHandler.cpp
+SRC_CGI		:=	CgiHandler.cpp \
+				CgiSession.cpp
 
 SRC_CONFIG	:=	Config.cpp \
 				ConfigParser.cpp \
@@ -36,7 +37,8 @@ SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
 				$(addprefix $(SRC_DIR)/http/, $(SRC_HTTP)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
 
-HDR_CGI		:=	CgiHandler.hpp
+HDR_CGI		:=	CgiHandler.hpp \
+				CgiSession.hpp
 
 HDR_CONFIG	:=	Config.hpp \
 				ConfigParser.hpp \

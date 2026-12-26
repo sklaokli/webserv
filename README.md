@@ -6,7 +6,7 @@
 
 `webserv` is a non-blocking HTTP server written in C++98 (without external libraries) for the 42 School curriculum. Its goal is to implement core HTTP server mechanics — listening on multiple `interface:port` endpoints through a single `epoll` loop, serving static websites and directory listings, handling `GET`, `POST`, and `DELETE` requests (including file uploads and chunked bodies), routing via an NGINX-inspired configuration file, and executing CGI scripts.
 
-> **Status:** Configuration (`119` checks), HTTP routing/static files/autoindex/uploads/`PUT`/`DELETE` (`81` router + `70` upload checks), non-blocking CGI (`23` checks), and the `epoll` server networking core (`Poller`, `ListenSocket`, `Connection`, `Server` — `65` checks) are implemented and tested. HTTP request parsing and wiring `Connection` to `Router`/`CgiHandler` remain.
+> **Status:** Configuration (`119` checks), HTTP routing/static files/autoindex/uploads/`PUT`/`DELETE` (`81` router + `70` upload checks), non-blocking CGI + `Server`/`epoll` session integration (`43` checks), and the `epoll` server networking core (`Poller`, `ListenSocket`, `Connection`, `Server` — `65` checks) are implemented and tested. HTTP request parsing (#5) and final `Connection` wiring remain.
 
 ## Instructions
 
@@ -98,7 +98,7 @@ All non-repeatable directives reject duplicates within the same block.
 │   ├── default.conf
 │   └── eval.conf
 ├── include/
-│   ├── cgi/             # CgiHandler
+│   ├── cgi/             # CgiHandler, CgiSession
 │   ├── config/          # Config, ConfigParser, ServerConfig, LocationConfig
 │   ├── http/            # Router, PathResolver, AutoIndex, MimeTypes, HttpResponse, FileMethodHandler, MultipartParser
 │   ├── server/          # Poller, ListenSocket, Connection, Server, IEventHandler, IRequestHandler
