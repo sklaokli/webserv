@@ -2,7 +2,7 @@
 
 - **GitHub Issue:** `#8` (`URL Router, Static Files & AutoIndex`, merged via PR `#39`)
 - **Owner:** `pkhienko`
-- **Test Suite:** [tests/http/test_router.cpp](../tests/http/test_router.cpp) (`72` checks, ผ่าน Valgrind 0 leaks)
+- **Test Suite:** [tests/http/test_router.cpp](../../tests/http/test_router.cpp) (`81` checks, ผ่าน Valgrind 0 leaks)
 
 ---
 
@@ -33,11 +33,11 @@
 
 | ไฟล์ Header | ไฟล์ Source | หน้าที่หลัก |
 | :--- | :--- | :--- |
-| [include/http/Router.hpp](../include/http/Router.hpp) | [src/http/Router.cpp](../src/http/Router.cpp) | Pipeline หลักในการ route request, จัดการ `root`/`alias`, redirect, CGI dispatch, static file, index, และ custom error page |
-| [include/http/PathResolver.hpp](../include/http/PathResolver.hpp) | [src/http/PathResolver.cpp](../src/http/PathResolver.cpp) | RAII `FileHandle`, normalize URL, เปอร์เซ็นต์ encode, HTML escape, เปิดไฟล์แบบ descriptor-pinned กัน symlink/FIFO, และอ่านไฟล์ |
-| [include/http/AutoIndex.hpp](../include/http/AutoIndex.hpp) | [src/http/AutoIndex.cpp](../src/http/AutoIndex.cpp) | สร้างหน้า HTML5 directory listing (เรียง directory ก่อนไฟล์, escape HTML, percent-encode `href`, เวลา UTC, ขนาดไฟล์ human-readable) |
-| [include/http/MimeTypes.hpp](../include/http/MimeTypes.hpp) | [src/http/MimeTypes.cpp](../src/http/MimeTypes.cpp) | ตาราง map นามสกุลไฟล์ → `Content-Type` แบบ case-insensitive พร้อมจัดการ dotfile |
-| [include/http/HttpResponse.hpp](../include/http/HttpResponse.hpp) | [src/http/HttpResponse.cpp](../src/http/HttpResponse.cpp) | โครงสร้าง `HttpResponse`, ตาราง status reason phrases, และ `serialize(bool head)` |
+| [include/http/Router.hpp](../../include/http/Router.hpp) | [src/http/Router.cpp](../../src/http/Router.cpp) | Pipeline หลักในการ route request, จัดการ `root`/`alias`, redirect, CGI dispatch, static file, index, และ custom error page |
+| [include/http/PathResolver.hpp](../../include/http/PathResolver.hpp) | [src/http/PathResolver.cpp](../../src/http/PathResolver.cpp) | RAII `FileHandle`, normalize URL, เปอร์เซ็นต์ encode, HTML escape, เปิดไฟล์แบบ descriptor-pinned กัน symlink/FIFO, และอ่านไฟล์ |
+| [include/http/AutoIndex.hpp](../../include/http/AutoIndex.hpp) | [src/http/AutoIndex.cpp](../../src/http/AutoIndex.cpp) | สร้างหน้า HTML5 directory listing (เรียง directory ก่อนไฟล์, escape HTML, percent-encode `href`, เวลา UTC, ขนาดไฟล์ human-readable) |
+| [include/http/MimeTypes.hpp](../../include/http/MimeTypes.hpp) | [src/http/MimeTypes.cpp](../../src/http/MimeTypes.cpp) | ตาราง map นามสกุลไฟล์ → `Content-Type` แบบ case-insensitive พร้อมจัดการ dotfile |
+| [include/http/HttpResponse.hpp](../../include/http/HttpResponse.hpp) | [src/http/HttpResponse.cpp](../../src/http/HttpResponse.cpp) | โครงสร้าง `HttpResponse`, ตาราง status reason phrases, และ `serialize(bool head)` |
 
 ### แผนผังความสัมพันธ์ระหว่างคลาส (Class Diagram)
 
@@ -165,29 +165,29 @@ flowchart TD
 
 ## 4. เจาะลึกการทำงานทีละคอมโพเนนต์ (Deep Dive)
 
-### 4.1 `Router` ([Router.hpp](../include/http/Router.hpp), [Router.cpp](../src/http/Router.cpp))
+### 4.1 `Router` ([Router.hpp](../../include/http/Router.hpp), [Router.cpp](../../src/http/Router.cpp))
 
-#### `RouteResult` ([Router.hpp:7-20](../include/http/Router.hpp#L7-L20))
+#### `RouteResult` ([Router.hpp:7-20](../../include/http/Router.hpp#L7-L20))
 - `action`: `RESPONSE`, `METHOD_HANDLER`, หรือ `CGI_HANDLER`
 - `response`: `HttpResponse` ที่พร้อม `serialize()` เมื่อ `action == RESPONSE`
 - `location`: non-owning pointer ชี้ไปยัง `LocationConfig` ภายใน `ServerConfig` (`ServerConfig` ต้องมีอายุยืนกว่า `RouteResult`)
 - `path`, `query`: URL path ที่ผ่านการ normalize แล้ว และ query string (เก็บ `?` นำหน้าถ้ามี)
 - `base`, `relativePath`: โฟลเดอร์ฐาน (`root` หรือ `alias`) และ path สัมพัทธ์หลังหัก prefix สำหรับส่งให้ static reader, `FileMethodHandler`, หรือ `CgiHandler`
 
-#### ลำดับการตัดสินใจใน `Router::route()` ([Router.cpp:76-195](../src/http/Router.cpp#L76-L195))
-1. **Normalize ก่อน Routing ([L84-89](../src/http/Router.cpp#L84-L89))**
+#### ลำดับการตัดสินใจใน `Router::route()` ([Router.cpp:76-195](../../src/http/Router.cpp#L76-L195))
+1. **Normalize ก่อน Routing ([L84-89](../../src/http/Router.cpp#L84-L89))**
    - ตรวจ `normalizeTarget()` เป็นด่านแรกสุดก่อนจับคู่ location และก่อนเช็ก redirect เพื่อไม่ให้ attacker ใช้ redirect route (เช่น `/../move`) กลบความพยายาม traversal
-2. **Longest Segment-Boundary Prefix Match ([L90-91](../src/http/Router.cpp#L90-L91))**
-   - ใช้ `ServerConfig::findLocation(result.path)` จาก [src/config/ServerConfig.cpp](../src/config/ServerConfig.cpp) ซึ่ง normalize ทั้ง URI และ location path แล้วเช็กขอบเขต `/`
+2. **Longest Segment-Boundary Prefix Match ([L90-91](../../src/http/Router.cpp#L90-L91))**
+   - ใช้ `ServerConfig::findLocation(result.path)` จาก [src/config/ServerConfig.cpp](../../src/config/ServerConfig.cpp) ซึ่ง normalize ทั้ง URI และ location path แล้วเช็กขอบเขต `/`
    - ตัวอย่าง: config มี `/`, `/alias`, `/alias/deep`:
      - `/alias/deep/x` → จับคู่ `/alias/deep`
      - `/alias` และ `/alias/` → จับคู่ `/alias`
      - `/alias2/page.txt` → **ไม่** หลงไปจับคู่ `/alias` แต่ตกไปที่ `/`
-3. **Method Verification (`405 Method Not Allowed`) ([L92-96](../src/http/Router.cpp#L92-L96))**
-   - ถ้า `loc` ไม่อนุญาต `method` (หรือไม่มี `loc` เลยแล้ว `method != "GET"`) จะสร้างหน้า error `405` ผ่าน `Router::error(405, server)` (รองรับ custom `error_page 405`) และแนบ header `Allow:` ที่ประกอบจาก `loc->getAllowedMethods()` ด้วย `allowHeader()` ([L22-31](../src/http/Router.cpp#L22-L31))
-4. **HTTP Redirection (`return`) ([L97-105](../src/http/Router.cpp#L97-L105))**
+3. **Method Verification (`405 Method Not Allowed`) ([L92-96](../../src/http/Router.cpp#L92-L96))**
+   - ถ้า `loc` ไม่อนุญาต `method` (หรือไม่มี `loc` เลยแล้ว `method != "GET"`) จะสร้างหน้า error `405` ผ่าน `Router::error(405, server)` (รองรับ custom `error_page 405`) และแนบ header `Allow:` ที่ประกอบจาก `loc->getAllowedMethods()` ด้วย `allowHeader()` ([L22-31](../../src/http/Router.cpp#L22-L31))
+4. **HTTP Redirection (`return`) ([L97-105](../../src/http/Router.cpp#L97-L105))**
    - ตรวจ `headerSafe(loc->getRedirectUrl())` ป้องกัน control char (`< 32`, `127`) ก่อนตั้ง status (`301`/`302`/ฯลฯ) และ header `Location`
-5. **`root` vs `alias` Path Resolution ([L106-122](../src/http/Router.cpp#L106-L122))**
+5. **`root` vs `alias` Path Resolution ([L106-122](../../src/http/Router.cpp#L106-L122))**
 
 | Directive ใน Config | Request URL | `result.base` | `result.relativePath` | ไฟล์จริงที่เปิดบนดิสก์ |
 | :--- | :--- | :--- | :--- | :--- |
@@ -196,34 +196,34 @@ flowchart TD
 | `location /alias { alias /srv/files; }` | `/alias` | `/srv/files` | `/` | `/srv/files` (dir → `301 /alias/`) |
 | `location / { alias /srv/files; }` | `/file.txt` | `/srv/files` | `/file.txt` | `/srv/files/file.txt` |
 
-6. **CGI Interception ก่อน Static และก่อน `METHOD_HANDLER` ([L125-129](../src/http/Router.cpp#L125-L129))**
+6. **CGI Interception ก่อน Static และก่อน `METHOD_HANDLER` ([L125-129](../../src/http/Router.cpp#L125-L129))**
    - ตรวจ `loc && loc->hasCgi(extension(result.path))` สำหรับ `GET`, `HEAD`, `POST` → คืน `CGI_HANDLER`
    - ป้องกัน 2 บั๊กสำคัญพร้อมกัน:
      1. ไม่มีวันเผลอเสิร์ฟซอร์สโค้ดสคริปต์ (`.py`, `.sh`, `.php`) ออกไปเป็น static file
      2. `POST /cgi-bin/hello.py` และ `POST /directory/youpi.bla` (ของ 42 tester) วิ่งเข้า `CGI_HANDLER` แทนที่จะหลุดไป `METHOD_HANDLER`
-   - `extension()` ([L11-20](../src/http/Router.cpp#L11-L20)) กัน hidden dotfile เช่น `/.py` ไม่ให้ถูกมองว่ามีนามสกุล `.py`
-7. **Directory Handling & Index Fallback ([L142-186](../src/http/Router.cpp#L142-L186))**
+   - `extension()` ([L11-20](../../src/http/Router.cpp#L11-L20)) กัน hidden dotfile เช่น `/.py` ไม่ให้ถูกมองว่ามีนามสกุล `.py`
+7. **Directory Handling & Index Fallback ([L142-186](../../src/http/Router.cpp#L142-L186))**
    - Directory ไม่มี `/` ท้าย URL → `301` ไป `encodePath(result.path) + "/" + result.query` (รักษา query string ครบ)
    - Directory มี `/` ท้าย URL → ลองเปิด `index` (ค่าจาก location → server → fallback `"index.html"`) ด้วย `openChild()`:
      - เจอไฟล์ปกติ (`S_ISREG`): ถ้าตรง `cgi_ext` (เช่น `index.py`) ต่อ `result.relativePath` ด้วย `joinRelative()` (ไม่เกิด `//`) แล้วคืน `CGI_HANDLER`; ไม่งั้นอ่านด้วย `readRegular()`
      - ไม่เจอ (`404`): ถ้า `autoindex on` เรียก `AutoIndex::generate()`, ถ้า `autoindex off` คืน `403`
      - เจอแต่ไม่ใช่ไฟล์ปกติ (เช่น โฟลเดอร์ชื่อ `index.html` หรือ symlink) → คืน `403`
    - ไฟล์ปกติแต่ URL มี `/` ปิดท้าย (เช่น `/index.html/`) → คืน `404`
-8. **Custom Error Pages (`Router::error`) ([L47-74](../src/http/Router.cpp#L47-L74))**
+8. **Custom Error Pages (`Router::error`) ([L47-74](../../src/http/Router.cpp#L47-L74))**
    - รองรับทั้ง `error_page 404 /errors/404.html;` และ `error_page 404 errors/404.html;`
    - โหลดไฟล์ผ่าน `normalizeTarget` + `openBeneath(server.getRoot(), ...)` จึงกัน custom error page ที่เป็น symlink ชี้ออกนอก `root` ได้ด้วย
    - หากโหลดไม่ได้ fallback เป็น HTML มาตรฐาน `<!DOCTYPE html>...<h1>404 Not Found</h1>...`
 
 ---
 
-### 4.2 `PathResolver` & `FileHandle` ([PathResolver.hpp](../include/http/PathResolver.hpp), [PathResolver.cpp](../src/http/PathResolver.cpp))
+### 4.2 `PathResolver` & `FileHandle` ([PathResolver.hpp](../../include/http/PathResolver.hpp), [PathResolver.cpp](../../src/http/PathResolver.cpp))
 
-#### `FileHandle` — RAII Ownership ([PathResolver.cpp:8-22](../src/http/PathResolver.cpp#L8-L22))
+#### `FileHandle` — RAII Ownership ([PathResolver.cpp:8-22](../../src/http/PathResolver.cpp#L8-L22))
 - เก็บ `int _fd` และปิดอัตโนมัติใน `~FileHandle()` เมื่อหลุด scope
 - ปิด copy constructor / assignment operator (C++98 non-copyable idiom) ป้องกัน double-close
 - `reset(int fd)` ตรวจ self-reset (`if (_fd == fd) return;`) แล้วปิด fd เก่าก่อนรับ fd ใหม่
 
-#### `normalizeTarget()` Pipeline ([PathResolver.cpp:58-107](../src/http/PathResolver.cpp#L58-L107))
+#### `normalizeTarget()` Pipeline ([PathResolver.cpp:58-107](../../src/http/PathResolver.cpp#L58-L107))
 
 ```mermaid
 flowchart LR
@@ -245,7 +245,7 @@ flowchart LR
 | `/%2E%2E%2Fsecret.txt` | `403` | — | — | decode แล้วเป็น `/../secret.txt` |
 | `/bad%zz`, `/%00`, `/a#frag`, `/back\slash` | `400` | — | — | รูปแบบ target ผิดมาตรฐาน / มี unsafe byte |
 
-#### `openBeneath()` / `openChild()` / `inspect()` — Descriptor-Pinned Traversal ([PathResolver.cpp:44-55](../src/http/PathResolver.cpp#L44-L55), [L159-202](../src/http/PathResolver.cpp#L159-L202))
+#### `openBeneath()` / `openChild()` / `inspect()` — Descriptor-Pinned Traversal ([PathResolver.cpp:44-55](../../src/http/PathResolver.cpp#L44-L55), [L159-202](../../src/http/PathResolver.cpp#L159-L202))
 
 ```mermaid
 flowchart LR
@@ -264,7 +264,7 @@ flowchart LR
   - โจทย์ 42 Webserv ไม่อนุญาตให้ใช้ `realpath()`, `lstat()`, `readlink()`, `openat()`, `fstat()`
   - การเดินทีละ segment บน Linux ผ่าน `/proc/self/fd/<fd>/<part>` ด้วย `open()` + `O_NOFOLLOW` ใช้เฉพาะฟังก์ชันที่โจทย์อนุญาต และป้องกัน symlink escape (ทั้ง symlink ระดับไฟล์และระดับโฟลเดอร์) ได้โดยไม่พึ่ง string prefix check
   - ตัว `base` เองมาจาก config ของผู้ดูแลระบบ จึงไม่ใส่ `O_NOFOLLOW` (รองรับกรณี `root` ในเครื่องอยู่ใต้ symlink) แต่ทุก segment ใต้ `base` ใส่ `O_NOFOLLOW` เสมอ
-- **ตารางแปลง `errno` ใน `filesystemError()` ([PathResolver.cpp:152-157](../src/http/PathResolver.cpp#L152-L157)):**
+- **ตารางแปลง `errno` ใน `filesystemError()` ([PathResolver.cpp:152-157](../../src/http/PathResolver.cpp#L152-L157)):**
 
 | `errno` | HTTP Status | สถานการณ์ |
 | :--- | :---: | :--- |
@@ -273,20 +273,20 @@ flowchart LR
 | `ENAMETOOLONG` | `414` | ชื่อไฟล์หรือ path ยาวเกินขีดจำกัดของระบบ |
 | อื่นๆ | `500` | ข้อผิดพลาดระบบภายใน |
 
-- **`readRegular()` ([PathResolver.cpp:204-220](../src/http/PathResolver.cpp#L204-L220))**:
+- **`readRegular()` ([PathResolver.cpp:204-220](../../src/http/PathResolver.cpp#L204-L220))**:
   - ตรวจ `inspect()` และ `S_ISREG` ซ้ำก่อนอ่าน
   - วน `read(fd, buffer, 16384)` แล้ว `body.append(buffer, count)`
   - ถ้า `count < 0` คืน `500` ทันที **โดยไม่เช็ก `errno` หลัง `read()`** ตามข้อห้ามของ 42 subject
 
 ---
 
-### 4.3 `AutoIndex` ([AutoIndex.hpp](../include/http/AutoIndex.hpp), [AutoIndex.cpp](../src/http/AutoIndex.cpp))
+### 4.3 `AutoIndex` ([AutoIndex.hpp](../../include/http/AutoIndex.hpp), [AutoIndex.cpp](../../src/http/AutoIndex.cpp))
 
 - เปิด directory จาก `directoryFd` ผ่าน `opendir("/proc/self/fd/<fd>")` ห่อใน RAII `DirectoryHandle` (เรียก `closedir()` อัตโนมัติ)
 - Normalize `baseUrl` ให้ขึ้นต้นและลงท้าย `/` เสมอ ป้องกัน `size_t` underflow ตอนคำนวณลิงก์ `../`
 - วน `readdir()` ข้าม `"."` และ `".."` แล้วเรียก `PathResolver::openChild()` ของแต่ละรายการ:
   - รายการที่เป็น symlink, broken symlink, FIFO, หรือไม่มีสิทธิ์อ่าน (`403`/`404`/`414`) จะถูกข้ามไม่แสดงใน listing
-- เรียงด้วย `lessEntry()` ([AutoIndex.cpp:29-34](../src/http/AutoIndex.cpp#L29-L34)): โฟลเดอร์ขึ้นก่อนไฟล์ แล้วเรียงตามตัวอักษร
+- เรียงด้วย `lessEntry()` ([AutoIndex.cpp:29-34](../../src/http/AutoIndex.cpp#L29-L34)): โฟลเดอร์ขึ้นก่อนไฟล์ แล้วเรียงตามตัวอักษร
 - ความปลอดภัยของ HTML Output:
   - `<title>`, `<h1>`, และชื่อที่แสดงใน `<a>...</a>` ผ่าน `PathResolver::escapeHtml()` กัน XSS
   - ค่า `href="..."` ผ่าน `PathResolver::encodePath()` ทำให้ไฟล์ที่มีอักขระพิเศษเช่น `a <&"?#%.txt` ถูก encode เป็น `a%20%3C%26%22%3F%23%25.txt` และคลิกเปิดได้จริง (`200 OK`)
@@ -294,7 +294,7 @@ flowchart LR
 
 ---
 
-### 4.4 `MimeTypes` ([MimeTypes.hpp](../include/http/MimeTypes.hpp), [MimeTypes.cpp](../src/http/MimeTypes.cpp))
+### 4.4 `MimeTypes` ([MimeTypes.hpp](../../include/http/MimeTypes.hpp), [MimeTypes.cpp](../../src/http/MimeTypes.cpp))
 
 - สร้าง `static const std::map<std::string, std::string>` ครั้งเดียวผ่าน `makeTypes()` รองรับทั้ง HTML, CSS, JS/MJS, JSON, XML, PDF, PNG, JPEG, GIF, SVG, ICO, WebP, AVIF, WOFF/WOFF2/TTF/OTF, MP3/WAV/OGG, MP4/WebM, WASM, ZIP/GZ/TAR
 - แปลงนามสกุลเป็นตัวพิมพ์เล็กด้วย `std::tolower(static_cast<unsigned char>(...))`
@@ -310,10 +310,10 @@ flowchart LR
 
 ---
 
-### 4.5 `HttpResponse` ([HttpResponse.hpp](../include/http/HttpResponse.hpp), [HttpResponse.cpp](../src/http/HttpResponse.cpp))
+### 4.5 `HttpResponse` ([HttpResponse.hpp](../../include/http/HttpResponse.hpp), [HttpResponse.cpp](../../src/http/HttpResponse.cpp))
 
-- `reason(int code)` ([HttpResponse.cpp:36-96](../src/http/HttpResponse.cpp#L36-L96)): ครอบคลุม status code มาตรฐาน (`200`, `201`, `202`, `204`, `300`–`308`, `400`–`415`, `500`–`505`)
-- `serialize(bool head)` ([HttpResponse.cpp:98-115](../src/http/HttpResponse.cpp#L98-L115)):
+- `reason(int code)` ([HttpResponse.cpp:36-96](../../src/http/HttpResponse.cpp#L36-L96)): ครอบคลุม status code มาตรฐาน (`200`, `201`, `202`, `204`, `300`–`308`, `400`–`415`, `500`–`505`)
+- `serialize(bool head)` ([HttpResponse.cpp:98-115](../../src/http/HttpResponse.cpp#L98-L115)):
   - ตรวจชื่อและค่า header ทุกตัว (`validHeaderName` / `validHeaderValue`) ถ้ามี `\r`, `\n`, `\0`, `:` ในชื่อ หรือชื่อว่าง จะ `throw std::runtime_error`
   - กรอง `Content-Length` ซ้ำแบบ case-insensitive (`isContentLengthHeader`) แล้วคำนวณใหม่จาก `body.size()` เองครั้งเดียว
   - สำหรับ `1xx`, `204 No Content`, `304 Not Modified` (`noBody == true`): ไม่ส่งทั้ง `Content-Length` และ `body`
@@ -333,20 +333,20 @@ flowchart LR
 
 ## 6. การทดสอบ (Testing & Verification)
 
-เทสทั้งหมดอยู่ใน [tests/http/test_router.cpp](../tests/http/test_router.cpp) (ใช้ `Config::load` จริง สร้าง temp fixture ใต้ `/tmp` และลบคืนอัตโนมัติ):
+เทสทั้งหมดอยู่ใน [tests/http/test_router.cpp](../../tests/http/test_router.cpp) (ใช้ `Config::load` จริง สร้าง temp fixture ใต้ `/tmp` และลบคืนอัตโนมัติ):
 
 | กลุ่มเทส | จำนวนเช็ก | สิ่งที่พิสูจน์ |
 | :--- | :---: | :--- |
 | `routing_prefix_alias` | 14 | `GET /`, longest segment-boundary prefix (`/alias/deep` ชนะ, `/alias2` ไม่ชน `/alias`), `alias` + `301` เติม `/`, `alias` ที่ `/`, `return 301` |
-| `methods_allow_cgi` | 14 | `405` + `Allow` + custom 405, method ว่าง `400`, `POST` delegate `METHOD_HANDLER`, `GET`/`HEAD`/`POST` CGI และ CGI index (`joinRelative` ไม่มี `//`), dotfile `/.py` ไม่เข้า CGI |
+| `methods_allow_cgi` | 19 | `405` + `Allow` + custom 405, method ว่าง `400`, `POST` delegate `METHOD_HANDLER`, `GET`/`HEAD`/`POST` CGI + CGI `PATH_INFO` + CGI index, บล็อก `DELETE` บน CGI (`403`), dotfile `/.py` ไม่เข้า CGI |
 | `security_traversal_perms` | 7 | Traversal 8 แบบ (`../`, `%2e%2e`, `%2E%2E%2F`), malformed target 9 แบบ (`400`), single decode, symlinks & FIFO (`403`/`404`), permissions `0000` / `0600` (`403`) |
 | `static_mime_head_errors` | 20 | MIME (`.css`, `.PNG`, `/.html`, `/.hidden.html`), binary `\0`, `HEAD` ไม่มี body แต่ `Content-Length` เท่า `GET`, `index` fallback, directory ชื่อ `index.html` (`403`), `autoindex off` (`403`), `/index.html/` (`404`), directory redirect รักษา query, custom 404 + fallback + symlink escape block |
-| `autoindex_and_response` | 16 | HTML5 doctype, parent `../`, human-readable size (`2.0 KiB`), UTC date, HTML escape, symlink omitted, percent-encoded `href` คลิกได้ `200`, `HttpResponse` `204`, case-insensitive `Content-Length` dedup, header injection throw |
+| `autoindex_and_response` | 20 | HTML5 doctype, parent `../`, human-readable size (`2.0 KiB`), UTC date, HTML escape, symlink & dotfile omitted, percent-encoded `href` คลิกได้ `200`, `HttpResponse` `204`, case-insensitive header overwrite, multi-value `Set-Cookie`, header injection throw |
 | `no_fd_leaks` | 1 | รัน 600 routes (`/index.html`, `/listing/`, `/missing`, `/leak`) แล้วนับจำนวน fd เปิดใน `/proc/self/fd` ต้องเท่าเดิม |
 
 ```sh
-make test-router                   # คอมไพล์และรันผ่าน Valgrind (72 OK, 0 KO)
-./build/test_router --details      # ดูรายละเอียด expected / actual ทุกเช็ก
+make test-router                   # คอมไพล์และรันผ่าน Valgrind (81 OK, 0 KO)
+make test-router DETAILS=1         # ดูรายละเอียด expected / actual ทุกเช็ก
 ```
 
 ---
