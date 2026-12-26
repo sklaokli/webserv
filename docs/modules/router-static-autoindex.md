@@ -1,6 +1,6 @@
 # Module #8 — URL Router, Static Files & AutoIndex
 
-- **GitHub Issue:** `#8` (`URL Router, Static Files & AutoIndex`, merged via PR `#39`)
+- **GitHub Issue:** `#8` (`URL Router, Static Files & AutoIndex`, merged via PR `#39`, refined in PR `#47`)
 - **Owner:** `pkhienko`
 - **Test Suite:** [tests/http/test_router.cpp](../../tests/http/test_router.cpp) (`81` checks, ผ่าน Valgrind 0 leaks)
 
@@ -69,6 +69,7 @@ classDiagram
         +string query
         +string base
         +string relativePath
+        +string pathInfo
     }
 
     class Router {
@@ -103,8 +104,14 @@ classDiagram
 
     class HttpResponse {
         +int status
-        +map headers
+        +HeaderList headers
         +string body
+        +setHeader(name, value) void
+        +addHeader(name, value) void
+        +removeHeader(name) void
+        +hasHeader(name) bool
+        +getHeader(name) string
+        +getHeaders(name) vector~string~
         +serialize(head) string
         +reason(status)$ string
     }
@@ -138,10 +145,11 @@ flowchart TD
     RED -->|"ใช่"| SAFE{"headerSafe(redirectUrl)?"}
     SAFE -->|"ไม่"| E500["Router::error(500)"]
     SAFE -->|"ใช่"| R3XX["คืน status redirect + Location"]
-    RED -->|"ไม่"| BASE["คำนวณ base และ relativePath (alias หรือ root)"]
-    BASE --> CGI1{"hasCgi(ext) และ GET/HEAD/POST?"}
-    CGI1 -->|"ใช่"| RET_CGI["action = CGI_HANDLER"]
-    CGI1 -->|"ไม่"| STATIC{"method เป็น GET หรือ HEAD?"}
+    RED -->|"ไม่"| BASE["คำนวณ base และ relativePath (upload_store / alias / root)"]
+    BASE --> CGI1{"matchCgiPath() ตรง cgi_ext?"}
+    CGI1 -->|"GET/HEAD/POST"| RET_CGI["แยก pathInfo -> action = CGI_HANDLER"]
+    CGI1 -->|"DELETE/PUT/อื่นๆ"| E403C["Router::error(403)"]
+    CGI1 -->|"ไม่ตรง"| STATIC{"method เป็น GET หรือ HEAD?"}
     STATIC -->|"ไม่ (POST/DELETE/PUT)"| RET_MH["action = METHOD_HANDLER"]
     STATIC -->|"ใช่"| OPEN["PathResolver::openBeneath(base, relativePath, file, info)"]
     OPEN -->|"status != 200"| ERR2["Router::error(status)"]
@@ -167,49 +175,49 @@ flowchart TD
 
 ### 4.1 `Router` ([Router.hpp](../../include/http/Router.hpp), [Router.cpp](../../src/http/Router.cpp))
 
-#### `RouteResult` ([Router.hpp:7-20](../../include/http/Router.hpp#L7-L20))
+#### `RouteResult` ([Router.hpp:7-21](../../include/http/Router.hpp#L7-L21))
 - `action`: `RESPONSE`, `METHOD_HANDLER`, หรือ `CGI_HANDLER`
 - `response`: `HttpResponse` ที่พร้อม `serialize()` เมื่อ `action == RESPONSE`
 - `location`: non-owning pointer ชี้ไปยัง `LocationConfig` ภายใน `ServerConfig` (`ServerConfig` ต้องมีอายุยืนกว่า `RouteResult`)
 - `path`, `query`: URL path ที่ผ่านการ normalize แล้ว และ query string (เก็บ `?` นำหน้าถ้ามี)
-- `base`, `relativePath`: โฟลเดอร์ฐาน (`root` หรือ `alias`) และ path สัมพัทธ์หลังหัก prefix สำหรับส่งให้ static reader, `FileMethodHandler`, หรือ `CgiHandler`
+- `base`, `relativePath`: โฟลเดอร์ฐาน (`upload_store`, `alias`, หรือ `root`) และ path สัมพัทธ์หลังหัก prefix สำหรับส่งให้ static reader, `FileMethodHandler`, หรือ `CgiHandler`
+- `pathInfo`: ส่วน path ต่อท้ายหลังชื่อสคริปต์ CGI สำหรับ RFC 3875 `PATH_INFO` (เช่น `/extra/info` จาก `/cgi-bin/script.py/extra/info`)
 
-#### ลำดับการตัดสินใจใน `Router::route()` ([Router.cpp:76-195](../../src/http/Router.cpp#L76-L195))
-1. **Normalize ก่อน Routing ([L84-89](../../src/http/Router.cpp#L84-L89))**
+#### ลำดับการตัดสินใจใน `Router::route()` ([Router.cpp:118-243](../../src/http/Router.cpp#L118-L243))
+1. **Normalize ก่อน Routing ([L125-130](../../src/http/Router.cpp#L125-L130))**
    - ตรวจ `normalizeTarget()` เป็นด่านแรกสุดก่อนจับคู่ location และก่อนเช็ก redirect เพื่อไม่ให้ attacker ใช้ redirect route (เช่น `/../move`) กลบความพยายาม traversal
-2. **Longest Segment-Boundary Prefix Match ([L90-91](../../src/http/Router.cpp#L90-L91))**
+2. **Longest Segment-Boundary Prefix Match ([L131-132](../../src/http/Router.cpp#L131-L132))**
    - ใช้ `ServerConfig::findLocation(result.path)` จาก [src/config/ServerConfig.cpp](../../src/config/ServerConfig.cpp) ซึ่ง normalize ทั้ง URI และ location path แล้วเช็กขอบเขต `/`
    - ตัวอย่าง: config มี `/`, `/alias`, `/alias/deep`:
      - `/alias/deep/x` → จับคู่ `/alias/deep`
      - `/alias` และ `/alias/` → จับคู่ `/alias`
      - `/alias2/page.txt` → **ไม่** หลงไปจับคู่ `/alias` แต่ตกไปที่ `/`
-3. **Method Verification (`405 Method Not Allowed`) ([L92-96](../../src/http/Router.cpp#L92-L96))**
-   - ถ้า `loc` ไม่อนุญาต `method` (หรือไม่มี `loc` เลยแล้ว `method != "GET"`) จะสร้างหน้า error `405` ผ่าน `Router::error(405, server)` (รองรับ custom `error_page 405`) และแนบ header `Allow:` ที่ประกอบจาก `loc->getAllowedMethods()` ด้วย `allowHeader()` ([L22-31](../../src/http/Router.cpp#L22-L31))
-4. **HTTP Redirection (`return`) ([L97-105](../../src/http/Router.cpp#L97-L105))**
+3. **Method Verification (`405 Method Not Allowed`) ([L133-137](../../src/http/Router.cpp#L133-L137))**
+   - ถ้า `loc` ไม่อนุญาต `method` (หรือไม่มี `loc` เลยแล้ว `method != "GET"`) จะสร้างหน้า error `405` ผ่าน `Router::error(405, server)` (รองรับ custom `error_page 405`) และแนบ header `Allow:` ที่ประกอบจาก `loc->getAllowedMethods()` ด้วย `allowHeader()` ([L63-72](../../src/http/Router.cpp#L63-L72))
+4. **HTTP Redirection (`return`) ([L138-146](../../src/http/Router.cpp#L138-L146))**
    - ตรวจ `headerSafe(loc->getRedirectUrl())` ป้องกัน control char (`< 32`, `127`) ก่อนตั้ง status (`301`/`302`/ฯลฯ) และ header `Location`
-5. **`root` vs `alias` Path Resolution ([L106-122](../../src/http/Router.cpp#L106-L122))**
+5. **`upload_store` vs `alias` vs `root` Path Resolution ([L147-158](../../src/http/Router.cpp#L147-L158))**
 
 | Directive ใน Config | Request URL | `result.base` | `result.relativePath` | ไฟล์จริงที่เปิดบนดิสก์ |
 | :--- | :--- | :--- | :--- | :--- |
+| `location /upload { upload_enable on; upload_store ./www/uploads; }` | `/upload/item.bin` | `./www/uploads` | `/item.bin` | `./www/uploads/item.bin` (ใช้ร่วมกันทั้ง `GET`/`HEAD`/`POST`/`PUT`/`DELETE`) |
 | `location /assets { root ./www; }` | `/assets/theme.css` | `./www` | `/assets/theme.css` | `./www/assets/theme.css` |
 | `location /alias { alias /srv/files; }` | `/alias/file.txt` | `/srv/files` | `/file.txt` | `/srv/files/file.txt` |
 | `location /alias { alias /srv/files; }` | `/alias` | `/srv/files` | `/` | `/srv/files` (dir → `301 /alias/`) |
 | `location / { alias /srv/files; }` | `/file.txt` | `/srv/files` | `/file.txt` | `/srv/files/file.txt` |
 
-6. **CGI Interception ก่อน Static และก่อน `METHOD_HANDLER` ([L125-129](../../src/http/Router.cpp#L125-L129))**
-   - ตรวจ `loc && loc->hasCgi(extension(result.path))` สำหรับ `GET`, `HEAD`, `POST` → คืน `CGI_HANDLER`
-   - ป้องกัน 2 บั๊กสำคัญพร้อมกัน:
-     1. ไม่มีวันเผลอเสิร์ฟซอร์สโค้ดสคริปต์ (`.py`, `.sh`, `.php`) ออกไปเป็น static file
-     2. `POST /cgi-bin/hello.py` และ `POST /directory/youpi.bla` (ของ 42 tester) วิ่งเข้า `CGI_HANDLER` แทนที่จะหลุดไป `METHOD_HANDLER`
+6. **CGI Interception & `PATH_INFO` ก่อน Static และ `METHOD_HANDLER` ([L35-61](../../src/http/Router.cpp#L35-L61), [L161-175](../../src/http/Router.cpp#L161-L175))**
+   - `matchCgiPath()` เดินเช็กทีละ segment เพื่อจับคู่ `cgi_ext` แม้มี `PATH_INFO` ต่อท้าย (เช่น `/cgi-bin/script.py/extra/info` → `path=/cgi-bin/script.py`, `pathInfo=/extra/info`)
+   - สำหรับ `GET`, `HEAD`, `POST` → คืน `CGI_HANDLER`; สำหรับเมธอดอื่น (เช่น `DELETE` หรือ `PUT` บนไฟล์สคริปต์) → ปฏิเสธด้วย **`403 Forbidden`** เพื่อกันไม่ให้ลบหรือเขียนทับสคริปต์ CGI
    - `extension()` ([L11-20](../../src/http/Router.cpp#L11-L20)) กัน hidden dotfile เช่น `/.py` ไม่ให้ถูกมองว่ามีนามสกุล `.py`
-7. **Directory Handling & Index Fallback ([L142-186](../../src/http/Router.cpp#L142-L186))**
+7. **Directory Handling & Index Fallback ([L187-235](../../src/http/Router.cpp#L187-L235))**
    - Directory ไม่มี `/` ท้าย URL → `301` ไป `encodePath(result.path) + "/" + result.query` (รักษา query string ครบ)
    - Directory มี `/` ท้าย URL → ลองเปิด `index` (ค่าจาก location → server → fallback `"index.html"`) ด้วย `openChild()`:
      - เจอไฟล์ปกติ (`S_ISREG`): ถ้าตรง `cgi_ext` (เช่น `index.py`) ต่อ `result.relativePath` ด้วย `joinRelative()` (ไม่เกิด `//`) แล้วคืน `CGI_HANDLER`; ไม่งั้นอ่านด้วย `readRegular()`
      - ไม่เจอ (`404`): ถ้า `autoindex on` เรียก `AutoIndex::generate()`, ถ้า `autoindex off` คืน `403`
      - เจอแต่ไม่ใช่ไฟล์ปกติ (เช่น โฟลเดอร์ชื่อ `index.html` หรือ symlink) → คืน `403`
    - ไฟล์ปกติแต่ URL มี `/` ปิดท้าย (เช่น `/index.html/`) → คืน `404`
-8. **Custom Error Pages (`Router::error`) ([L47-74](../../src/http/Router.cpp#L47-L74))**
+8. **Custom Error Pages (`Router::error`) ([L88-116](../../src/http/Router.cpp#L88-L116))**
    - รองรับทั้ง `error_page 404 /errors/404.html;` และ `error_page 404 errors/404.html;`
    - โหลดไฟล์ผ่าน `normalizeTarget` + `openBeneath(server.getRoot(), ...)` จึงกัน custom error page ที่เป็น symlink ชี้ออกนอก `root` ได้ด้วย
    - หากโหลดไม่ได้ fallback เป็น HTML มาตรฐาน `<!DOCTYPE html>...<h1>404 Not Found</h1>...`
@@ -284,7 +292,7 @@ flowchart LR
 
 - เปิด directory จาก `directoryFd` ผ่าน `opendir("/proc/self/fd/<fd>")` ห่อใน RAII `DirectoryHandle` (เรียก `closedir()` อัตโนมัติ)
 - Normalize `baseUrl` ให้ขึ้นต้นและลงท้าย `/` เสมอ ป้องกัน `size_t` underflow ตอนคำนวณลิงก์ `../`
-- วน `readdir()` ข้าม `"."` และ `".."` แล้วเรียก `PathResolver::openChild()` ของแต่ละรายการ:
+- วน `readdir()` ข้าม dotfiles ทั้งหมด (`entry.name[0] == '.'` รวมถึง `.`, `..`, `.env`, `.git`) แล้วเรียก `PathResolver::openChild()` ของแต่ละรายการ:
   - รายการที่เป็น symlink, broken symlink, FIFO, หรือไม่มีสิทธิ์อ่าน (`403`/`404`/`414`) จะถูกข้ามไม่แสดงใน listing
 - เรียงด้วย `lessEntry()` ([AutoIndex.cpp:29-34](../../src/http/AutoIndex.cpp#L29-L34)): โฟลเดอร์ขึ้นก่อนไฟล์ แล้วเรียงตามตัวอักษร
 - ความปลอดภัยของ HTML Output:
@@ -312,10 +320,13 @@ flowchart LR
 
 ### 4.5 `HttpResponse` ([HttpResponse.hpp](../../include/http/HttpResponse.hpp), [HttpResponse.cpp](../../src/http/HttpResponse.cpp))
 
-- `reason(int code)` ([HttpResponse.cpp:36-96](../../src/http/HttpResponse.cpp#L36-L96)): ครอบคลุม status code มาตรฐาน (`200`, `201`, `202`, `204`, `300`–`308`, `400`–`415`, `500`–`505`)
-- `serialize(bool head)` ([HttpResponse.cpp:98-115](../../src/http/HttpResponse.cpp#L98-L115)):
+- เก็บ headers เป็น `std::vector<std::pair<std::string, std::string> >` (`HeaderList`) พร้อมเมธอด case-insensitive (`setHeader()`, `addHeader()`, `removeHeader()`, `hasHeader()`, `getHeader()`, `getHeaders()`) ([HttpResponse.cpp:39-95](../../src/http/HttpResponse.cpp#L39-L95)):
+  - `setHeader()` แทนที่ชื่อเดิมแบบ case-insensitive (กัน header ซ้ำเช่น `content-type` vs `Content-Type`)
+  - `addHeader()` เพิ่ม header ซ้ำชื่อได้โดยรักษาลำดับ (รองรับหลาย `Set-Cookie` จาก CGI หรือ `#10`)
+- `reason(int code)` ([HttpResponse.cpp:97-155](../../src/http/HttpResponse.cpp#L97-L155)): ครอบคลุม status code มาตรฐาน (`200`, `201`, `202`, `204`, `300`–`308`, `400`–`415`, `500`–`505`)
+- `serialize(bool head)` ([HttpResponse.cpp:157-175](../../src/http/HttpResponse.cpp#L157-L175)):
   - ตรวจชื่อและค่า header ทุกตัว (`validHeaderName` / `validHeaderValue`) ถ้ามี `\r`, `\n`, `\0`, `:` ในชื่อ หรือชื่อว่าง จะ `throw std::runtime_error`
-  - กรอง `Content-Length` ซ้ำแบบ case-insensitive (`isContentLengthHeader`) แล้วคำนวณใหม่จาก `body.size()` เองครั้งเดียว
+  - กรอง `Content-Length` ซ้ำแบบ case-insensitive (`headerNameEquals`) แล้วคำนวณใหม่จาก `body.size()` เองครั้งเดียว
   - สำหรับ `1xx`, `204 No Content`, `304 Not Modified` (`noBody == true`): ไม่ส่งทั้ง `Content-Length` และ `body`
   - สำหรับ `HEAD` (`head == true` และ `!noBody`): ส่ง `Content-Length` เท่าตอน `GET` แต่ไม่ส่ง `body`
 
@@ -361,6 +372,6 @@ make test-router DETAILS=1         # ดูรายละเอียด expect
    - เพราะ symlink ใต้ `root` มีชื่อ path ขึ้นต้นด้วย `root` แต่ชี้ไป `/etc/passwd` ได้ จึงต้องเดินเปิดทีละชั้นด้วย `O_NOFOLLOW` ผ่าน `/proc/self/fd/<fd>/<part>`
 4. **ทำไมต้องใส่ `O_NONBLOCK` ตอนเปิดไฟล์ static?**
    - กันไม่ให้ server ค้างตลอดกาล (violate "never hang indefinitely") หาก path ที่ขอเป็น named pipe (FIFO)
-5. **หมายเหตุการเชื่อมต่อกับทีม (ดูเพิ่มเติมใน Issue `#42`):**
-   - `HttpResponse::serialize()` สามารถ `throw std::runtime_error` เมื่อ header ผิดรูปแบบ — event loop (`#6`) ควร catch ต่อ connection เพื่อคืน `500` แทนที่จะปล่อยให้โปรแกรมหยุด
-   - `Router` คืน `CGI_HANDLER` โดยยังไม่เปิดไฟล์สคริปต์ — โมดูล CGI (`#7`) ควรตรวจไฟล์เป้าหมายผ่าน `PathResolver::openBeneath()` ก่อนรัน
+5. **หมายเหตุการเชื่อมต่อกับโมดูลอื่น:**
+   - `Router` คืน `CGI_HANDLER` โดยยังไม่เปิดไฟล์สคริปต์ — โมดูล CGI (`#7`) ตรวจสอบความปลอดภัยของไฟล์สคริปต์ผ่าน `CgiHandler::validateScript()` (`PathResolver::openBeneath()`) ก่อน `fork()` เรียบร้อยแล้ว
+   - `HttpResponse::serialize()` สามารถ `throw std::runtime_error` เมื่อ header ผิดรูปแบบ — การครอบ per-fd `try/catch` ใน `Server` event loop ติดตามไว้ใน **Issue `#53`** เพื่อทำหลังเชื่อม `#5`

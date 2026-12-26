@@ -30,7 +30,7 @@
 | [include/config/ConfigParser.hpp](../../include/config/ConfigParser.hpp) | [src/config/ConfigParser.cpp](../../src/config/ConfigParser.cpp) | Tokenizer → Recursive Block Parser → Semantic Validator & Inheritance Resolver |
 | [include/config/ServerConfig.hpp](../../include/config/ServerConfig.hpp) | [src/config/ServerConfig.cpp](../../src/config/ServerConfig.cpp) | เก็บคอนฟิกของแต่ละ `server { ... }` พร้อม `getEndpoint()` และ `findLocation(uri)` (longest segment-boundary prefix match) |
 | [include/config/LocationConfig.hpp](../../include/config/LocationConfig.hpp) | [src/config/LocationConfig.cpp](../../src/config/LocationConfig.cpp) | เก็บคอนฟิกของแต่ละ `location <path> { ... }`, `hasClientMaxBodySize()`, `isMethodAllowed()`, `hasRedirect()`, `hasCgi()` |
-| [include/utils/Utils.hpp](../../include/utils/Utils.hpp) | [src/utils/Utils.cpp](../../src/utils/Utils.cpp) | `namespace Utils`: `readFile()`, `toString()`, `toInt()`, `normalizePath()` |
+| [include/utils/Utils.hpp](../../include/utils/Utils.hpp) | [src/utils/Utils.cpp](../../src/utils/Utils.cpp) | `namespace Utils`: `readFile()`, `toString()`, `toInt()`, `normalizePath()`, `join()` |
 | [include/utils/Logger.hpp](../../include/utils/Logger.hpp) | [src/utils/Logger.cpp](../../src/utils/Logger.cpp) | `namespace Logger`: `DEBUG`/`INFO`/`WARN`/`ERROR`, timestamp guard สำหรับ `std::localtime()` |
 
 ### Pipeline การโหลด Configuration

@@ -1,6 +1,6 @@
 # Module #7 — CGI Subprocess Engine (RFC 3875)
 
-- **GitHub Issue:** `#7` (`CGI Subprocess Engine`, sub-issues `#26`–`#30`, merged via PR `#36` & `#49`)
+- **GitHub Issue:** `#7` (`CGI Subprocess Engine`, sub-issues `#26`–`#30`, merged via PR `#36` & `#49`, debug logs added in PR `#52`)
 - **Owner:** `sklaokli`
 - **Depends On:** Module `#6` (`Server`, `Poller`, `IEventHandler`), Module `#8` (`PathResolver`, `Router`, `HttpResponse`)
 - **Test Suite:** [tests/cgi/test_cgi.cpp](../../tests/cgi/test_cgi.cpp) (`43` checks, ผ่าน Valgrind 0 leaks)
@@ -109,6 +109,8 @@ sequenceDiagram
 - **Allowed `fcntl()` flags:** `configureParentFd()` ใช้เฉพาะ `fcntl(fd, F_SETFL, O_NONBLOCK)` และ `fcntl(fd, F_SETFD, FD_CLOEXEC)` (ป้องกัน child CGI สืบทอด pipe/socket fds ของ request อื่น)
 - **Allowed External Functions:** ใช้เฉพาะ `pipe`, `fork`, `dup2`, `chdir`, `execve`, `fcntl`, `read`, `write`, `close`, `waitpid`, `kill` (ตรวจด้วย `nm -u webserv` ผ่าน 100%)
 - **Callback Re-entrancy Safety:** `CgiSession::finish()` ตั้ง `_completed = true`, detach pipes, และเคลียร์ `_listener` ก่อนเรียก `listener->onCgiComplete(response)` เป็นคำสั่งสุดท้าย จึงปลอดภัยแม้ callback จะ `delete` ตัว `CgiSession` ทันที
+- **Debug Logging (`DEBUG=1`):** `CgiSession` รายงาน lifecycle events (`start`, `complete`, `timeout`, `cancel`) ผ่าน `Logger::debug(...)` เมื่อคอมไพล์ด้วย `DEBUG=1` หรือรันด้วย `-d`/`--debug`
+- **Hardening Backlog (Issue `#53`):** การจำกัดขนาด `_rawOutput` (`MAX_OUTPUT_SIZE`) และการกัน race ระหว่าง `Server::reapZombies()` กับ `CgiHandler::_pid` ถูกติดตามไว้ใน Issue `#53` เพื่อทำให้จบหลังเชื่อม `#5`
 
 ---
 
