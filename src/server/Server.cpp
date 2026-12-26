@@ -9,14 +9,28 @@
 #include "utils/Utils.hpp"
 #include <csignal>
 #include <exception>
+#include <iostream>
 #include <stdexcept>
 #include <sys/wait.h>
 #include <unistd.h>
 
-static volatile sig_atomic_t g_running = 1;
+static volatile sig_atomic_t g_signal = 0;
 
-static void handleSignal(int) {
-	g_running = 0;
+static void handleSignal(int sig) {
+	g_signal = sig;
+}
+
+static std::string formatVirtualHostNames(const ListenSocket& listener) {
+	const std::vector<const ServerConfig*>& vhosts = listener.getVirtualHosts();
+	std::string out;
+	for (std::size_t i = 0; i < vhosts.size(); ++i) {
+		const std::vector<std::string>& names = vhosts[i]->getServerNames();
+		for (std::size_t j = 0; j < names.size(); ++j) {
+			if (!out.empty()) out += ", ";
+			out += names[j];
+		}
+	}
+	return out;
 }
 
 Server::Server(const Config& config)
@@ -41,7 +55,7 @@ Server::~Server() {
 }
 
 void Server::initSignals() {
-	g_running = 1;
+	g_signal = 0;
 	if (std::signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
 		throw std::runtime_error("Server: failed to ignore SIGPIPE");
 	}
@@ -56,6 +70,7 @@ void Server::initSignals() {
 void Server::initSockets() {
 	const std::vector<ServerConfig>& servers = _config.getServers();
 	std::map<std::string, ListenSocket*> listenersByEndpoint;
+	std::vector<ListenSocket*> orderedListeners;
 
 	for (std::size_t i = 0; i < servers.size(); ++i) {
 		const ServerConfig& cfg = servers[i];
@@ -73,16 +88,38 @@ void Server::initSockets() {
 				throw;
 			}
 			listenersByEndpoint[endpoint] = listener;
+			orderedListeners.push_back(listener);
 		} else {
 			it->second->addVirtualHost(&cfg);
 		}
 	}
+
+	for (std::size_t i = 0; i < orderedListeners.size(); ++i) {
+		const ListenSocket& listener = *orderedListeners[i];
+		const std::string names = formatVirtualHostNames(listener);
+		std::string line = "Listening on http://" + listener.getEndpoint();
+		if (!names.empty()) {
+			line += " (" + names + ")";
+		}
+		line += " [fd=" + Utils::toString(listener.getFd()) + "]";
+		Logger::info(line);
+	}
 }
 
 void Server::run() {
-	Logger::info("Server event loop started");
-	while (g_running) {
+	Logger::info("Ready - press Ctrl+C to stop");
+	while (g_signal == 0) {
 		pollOnce(EPOLL_TIMEOUT_MS);
+	}
+	if (g_signal == SIGINT) {
+		std::cout << '\n';
+		Logger::info("Received SIGINT, shutting down...");
+	} else if (g_signal == SIGTERM) {
+		Logger::info("Received SIGTERM, shutting down...");
+	} else if (g_signal != 0) {
+		Logger::info("Received signal " +
+		             Utils::toString(static_cast<int>(g_signal)) +
+		             ", shutting down...");
 	}
 	shutdown();
 }
@@ -92,7 +129,7 @@ void Server::pollOnce(int timeoutMs) {
 	std::vector<struct epoll_event> events(MAX_EVENTS);
 
 	int ready = poller.wait(events, timeoutMs);
-	if (!g_running) {
+	if (g_signal != 0) {
 		return;
 	}
 	if (ready > 0) {

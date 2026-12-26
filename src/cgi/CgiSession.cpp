@@ -1,6 +1,8 @@
 #include "cgi/CgiSession.hpp"
 #include "http/Router.hpp"
 #include "server/Server.hpp"
+#include "utils/Logger.hpp"
+#include "utils/Utils.hpp"
 #include <sys/epoll.h>
 
 CgiSession::PipeHandler::PipeHandler(CgiSession& session, int fd, bool isStdin)
@@ -68,6 +70,9 @@ void CgiSession::start(const std::string& interpreter,
 	_cgi.terminate();
 	_completed = false;
 	_cgi.start(interpreter, request);
+	Logger::debug(
+	    "CGI started (pid=" + Utils::toString(static_cast<int>(_cgi.getPid())) +
+	    ", script=" + request.scriptFilename + ")");
 
 	const int stdinFd = _cgi.getStdinFd();
 	const int stdoutFd = _cgi.getStdoutFd();
@@ -101,10 +106,15 @@ void CgiSession::start(const std::string& interpreter,
 }
 
 void CgiSession::cancel() {
+	const pid_t pid = _cgi.getPid();
 	_listener = NULL;
 	_completed = true;
 	detachPipes();
 	_cgi.terminate();
+	if (pid > 0) {
+		Logger::debug("CGI cancelled (pid=" +
+		              Utils::toString(static_cast<int>(pid)) + ")");
+	}
 }
 
 bool CgiSession::isCompleted() const {
@@ -174,12 +184,16 @@ void CgiSession::finish(bool timedOut) {
 
 	HttpResponse response;
 	if (timedOut) {
+		const pid_t pid = _cgi.getPid();
 		_cgi.terminate();
+		Logger::debug("CGI timed out (pid=" +
+		              Utils::toString(static_cast<int>(pid)) + ") -> 504");
 		response = Router::error(504, _serverConfig);
 	} else {
 		_cgi.finishRead();
 		response =
 		    CgiHandler::toHttpResponse(_cgi.buildResponse(), _serverConfig);
+		Logger::debug("CGI finished -> " + Utils::toString(response.status));
 	}
 
 	ICgiListener* listener = _listener;

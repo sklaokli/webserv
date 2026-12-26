@@ -90,9 +90,6 @@ ListenSocket::ListenSocket(Server& server, const std::string& host, int port)
 		throw std::runtime_error("ListenSocket: listen failed for " +
 		                         _endpoint + ": " + err);
 	}
-
-	Logger::info("Listening on " + _endpoint + " (fd=" + Utils::toString(_fd) +
-	             ")");
 }
 
 ListenSocket::~ListenSocket() {
