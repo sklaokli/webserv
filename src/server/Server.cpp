@@ -8,7 +8,6 @@
 #include "utils/Logger.hpp"
 #include "utils/Utils.hpp"
 #include <csignal>
-#include <cstring>
 #include <exception>
 #include <stdexcept>
 #include <unistd.h>
@@ -27,6 +26,7 @@ Server::Server(const Config& config)
     , _lastTimeoutCheck(std::time(NULL)) {
 	initSignals();
 	try {
+		Poller::getInstance().open();
 		initSockets();
 	} catch (...) {
 		shutdown();
@@ -40,18 +40,13 @@ Server::~Server() {
 
 void Server::initSignals() {
 	g_running = 1;
-	::signal(SIGPIPE, SIG_IGN);
-
-	struct sigaction sa;
-	std::memset(&sa, 0, sizeof(sa));
-	sa.sa_handler = handleSignal;
-	sigemptyset(&sa.sa_mask);
-	sa.sa_flags = 0;
-
-	if (::sigaction(SIGINT, &sa, NULL) < 0) {
+	if (std::signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
+		throw std::runtime_error("Server: failed to ignore SIGPIPE");
+	}
+	if (std::signal(SIGINT, handleSignal) == SIG_ERR) {
 		throw std::runtime_error("Server: failed to install SIGINT handler");
 	}
-	if (::sigaction(SIGTERM, &sa, NULL) < 0) {
+	if (std::signal(SIGTERM, handleSignal) == SIG_ERR) {
 		throw std::runtime_error("Server: failed to install SIGTERM handler");
 	}
 }

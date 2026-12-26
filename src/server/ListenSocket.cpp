@@ -2,7 +2,6 @@
 #include "server/Server.hpp"
 #include "utils/Logger.hpp"
 #include "utils/Utils.hpp"
-#include <arpa/inet.h>
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
@@ -13,12 +12,10 @@
 #include <unistd.h>
 
 static bool setNonBlockCloexec(int fd) {
-	int flags = ::fcntl(fd, F_GETFL, 0);
-	if (flags < 0 || ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+	if (::fcntl(fd, F_SETFL, O_NONBLOCK) < 0) {
 		return false;
 	}
-	int fdFlags = ::fcntl(fd, F_GETFD, 0);
-	if (fdFlags < 0 || ::fcntl(fd, F_SETFD, fdFlags | FD_CLOEXEC) < 0) {
+	if (::fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) {
 		return false;
 	}
 	return true;
@@ -165,7 +162,11 @@ int ListenSocket::acceptConnection(std::string& outIp, int& outPort) const {
 		::close(clientFd);
 		return -1;
 	}
-	outIp = ::inet_ntoa(addr.sin_addr);
+	const uint32_t ip = ntohl(addr.sin_addr.s_addr);
+	outIp = Utils::toString((ip >> 24) & 0xFF) + "." +
+	        Utils::toString((ip >> 16) & 0xFF) + "." +
+	        Utils::toString((ip >> 8) & 0xFF) + "." +
+	        Utils::toString(ip & 0xFF);
 	outPort = static_cast<int>(ntohs(addr.sin_port));
 	return clientFd;
 }

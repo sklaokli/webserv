@@ -15,6 +15,7 @@ SRC_SERVER	:=	Poller.cpp \
 				ListenSocket.cpp \
 				Connection.cpp \
 				Server.cpp
+
 SRC_HTTP	:=	AutoIndex.cpp \
 				FileMethodHandler.cpp \
 				HttpResponse.cpp \
@@ -43,6 +44,7 @@ HDR_SERVER	:=	IEventHandler.hpp \
 				ListenSocket.hpp \
 				Connection.hpp \
 				Server.hpp
+
 HDR_HTTP	:=	AutoIndex.hpp \
 				FileMethodHandler.hpp \
 				HttpResponse.hpp \
@@ -92,10 +94,9 @@ fclean: clean
 re: fclean
 	$(MAKE) all
 
-test: test-config test-poller test-connection test-server
 TEST_OBJ	:=	$(filter-out $(OBJ_DIR)/main.o, $(OBJ))
 
-test: test-config test-http
+test: test-config test-http test-poller test-connection test-server
 
 test-config: $(NAME)
 	RUNNER="$(VALGRIND)" sh tests/config/test.sh ./$(NAME)
@@ -110,18 +111,15 @@ test-upload: tests/http/upload.cpp $(TEST_OBJ)
 	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/upload.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_upload
 	$(VALGRIND) ./$(OBJ_DIR)/test_upload
 
-test-poller: $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
-	@mkdir -p $(OBJ_DIR)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/server/test_poller.cpp \
+test-poller: tests/server/test_poller.cpp $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/server/test_poller.cpp \
 		$(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o \
 		$(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_poller
-	./$(OBJ_DIR)/test_poller
+	$(VALGRIND) ./$(OBJ_DIR)/test_poller
 
-test-connection: $(filter-out $(OBJ_DIR)/main.o, $(OBJ))
-	@mkdir -p $(OBJ_DIR)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/server/test_connection.cpp \
-		$(filter-out $(OBJ_DIR)/main.o, $(OBJ)) -o $(OBJ_DIR)/test_connection
-	./$(OBJ_DIR)/test_connection
+test-connection: tests/server/test_connection.cpp $(TEST_OBJ)
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/server/test_connection.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_connection
+	$(VALGRIND) ./$(OBJ_DIR)/test_connection
 
 test-server: $(NAME)
 	python3 tests/server/test_server.py ./$(NAME)
@@ -143,9 +141,8 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/http/router.cpp tests/http/upload.cpp
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/http/router.cpp tests/http/upload.cpp tests/server/test_poller.cpp tests/server/test_connection.cpp
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config test-poller test-connection test-server test-valgrind setup format format-check
-.PHONY: all clean fclean re test test-config test-http test-router test-upload setup format
+.PHONY: all clean fclean re test test-config test-http test-router test-upload test-poller test-connection test-server test-valgrind setup format
