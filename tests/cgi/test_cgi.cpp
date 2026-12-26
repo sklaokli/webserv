@@ -281,10 +281,10 @@ std::string writeServerConfig(int port) {
 	    "/tmp/webserv_test_cgi_server_" + Utils::toString(::getpid()) + ".conf";
 	std::map<std::string, std::string> vars;
 	vars["PORT"] = Utils::toString(port);
-	vars["ROOT"] = "tests/server/fixtures/www";
+	vars["ROOT"] = "tests/cgi/fixtures";
 	TestHarness::writeBytes(
-	    path, TestHarness::renderTemplate(
-	              "tests/server/fixtures/connection.conf.in", vars));
+	    path,
+	    TestHarness::renderTemplate("tests/cgi/fixtures/server.conf.in", vars));
 	return path;
 }
 } // namespace
@@ -306,9 +306,8 @@ static void testValidateScriptSecurity() {
 	    "/tmp/webserv_cgi_val_" + Utils::toString(::getpid());
 	TestHarness::removeTree(tmpDir);
 	TestHarness::makeDir(tmpDir);
-	const std::string realScript = tmpDir + "/real.py";
-	TestHarness::writeBytes(realScript, "print('ok')");
-	if (::symlink(realScript.c_str(), (tmpDir + "/link.py").c_str()) == 0) {
+	if (::symlink("tests/cgi/fixtures/hello.py",
+	              (tmpDir + "/link.py").c_str()) == 0) {
 		checkInt(CgiHandler::validateScript(tmpDir, "/link.py", resolved), 403,
 		         "symlink script blocked 403");
 	}
