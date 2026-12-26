@@ -1,69 +1,61 @@
 # Webserv Documentation
 
-โฟลเดอร์ `docs/` เป็นศูนย์รวมเอกสารภายในของทีมสำหรับอธิบายสถาปัตยกรรม, การทำงานภายใน, การตัดสินใจด้าน Security/C++98, โครงสร้างชุดทดสอบ, และเตรียมตัวสำหรับ Peer-Evaluation ของ 42 *(แยกออกจาก root `README.md` เพื่อให้สามารถตัด `docs/` ออกได้ทันทีตอนส่ง Vogsphere)*
+Internal engineering documentation for **webserv** — covering architecture, module design, 42 subject compliance, testing, and peer-evaluation preparation.
+
+*(Intentionally kept separate from the root [README.md](../README.md) so `docs/` and `tests/` can be stripped cleanly for 42 Vogsphere submission.)*
 
 ---
 
-## โครงสร้างเอกสาร (Documentation Structure)
+## Directory Layout
 
 ```text
 docs/
-├── README.md                              # ภาพรวมระบบและสารบัญเอกสาร (ไฟล์นี้)
-├── testing.md                             # โครงสร้าง tests/, TestHarness, fixtures, และ Valgrind
+├── README.md              # Documentation index and module status (this file)
+├── architecture.md        # System architecture, request lifecycle & 42 constraints
+├── testing.md             # Test suites, TestHarness, fixtures & Valgrind workflow
+├── evaluation.md          # Consolidated 42 peer-evaluation checklist & Q&A
 └── modules/
-    ├── config-parser.md                   # Module #2 — NGINX Configuration Parser & Utils
-    ├── cgi-handler.md                     # Module #7 — CGI Subprocess Engine & CgiSession
-    ├── router-static-autoindex.md         # Module #8 — URL Router, Static Files & AutoIndex
-    └── file-uploads-delete.md             # Module #9 — File Uploads, PUT & DELETE Handler
+    ├── config.md          # #2 — Configuration Parser & Base Utilities
+    ├── server.md          # #6 — Epoll Poller, Sockets & Server Event Loop
+    ├── router.md          # #8 — URL Router, Static Files, AutoIndex & HttpResponse
+    ├── uploads.md         # #9 — File Uploads (POST), PUT & DELETE Handler
+    └── cgi.md             # #7 — CGI Subprocess Engine (RFC 3875) & CgiSession
 ```
 
 ---
 
-## ภาพรวมสถาปัตยกรรมระบบ (System Architecture)
+## Core Guides
 
-```mermaid
-flowchart LR
-    CONF["Configuration File (.conf)"] --> CP["Config & ConfigParser (#2)"]
-    CP --> SRV["Server & Epoll Poller (#6)"]
-    CLIENT["Browser / curl / 42 Tester"] <-->|"Non-blocking TCP Socket"| SRV
-    SRV --> REQ["HTTP/1.1 Request Parser (#5)"]
-    REQ --> FMH["FileMethodHandler (#9)"]
-    FMH --> RTR["URL Router / Static / AutoIndex (#8)"]
-    RTR -->|"RESPONSE (200/301/4xx/5xx)"| RESP["HttpResponse::serialize()"]
-    RTR -->|"METHOD_HANDLER (POST/PUT/DELETE)"| FMH
-    FMH -->|"201 Created / 200 / 204 / 4xx"| RESP
-    RTR -->|"CGI_HANDLER (.py/.sh/.bla)"| CGI["CgiSession & CgiHandler (#7)"]
-    CGI -->|"Non-blocking Pipes via Server epoll"| RESP
-    RESP --> SRV
-```
+| Document | Focus |
+| :--- | :--- |
+| [architecture.md](./architecture.md) | End-to-end request pipeline, ownership boundaries, C++98 rules, and 42 subject v24.1 constraints |
+| [testing.md](./testing.md) | Running all 7 suites (`378` checks), `tests/tests.mk`, `tests/run_tests.sh`, `TestHarness`, and Valgrind |
+| [evaluation.md](./evaluation.md) | Peer-evaluation walkthrough, key design justifications, and common defense questions |
 
 ---
 
-## สารบัญโมดูล (Module Index)
+## Module Reference
 
-| Issue | โมดูล (Module) | ผู้รับผิดชอบ | ซอร์สโค้ดหลัก | เอกสาร (Documentation) | สถานะเอกสาร |
+| Issue | Module | Owner | Source | Documentation | Status |
 | :---: | :--- | :---: | :--- | :--- | :---: |
-| **#2** | **NGINX Configuration Parser & Utils** | `sklaokli` | `include/config/`, `src/config/`, `src/utils/` | [modules/config-parser.md](./modules/config-parser.md) | Ready |
-| **#5** | HTTP/1.1 Request Parser & Response Builder | `pibasri` (`Kawaiiow`) | `include/http/`, `src/http/` | *(เพิ่มใน `modules/http-request-parser.md`)* | Pending |
-| **#6** | I/O Multiplexer (`epoll`) & Socket Networking | `pibasri` (`Kawaiiow`) | `include/server/`, `src/server/` | *(เพิ่มใน `modules/server-poller.md`)* | Pending |
-| **#7** | **CGI Subprocess Engine (RFC 3875)** | `sklaokli` | `include/cgi/`, `src/cgi/` | [modules/cgi-handler.md](./modules/cgi-handler.md) | Ready |
-| **#8** | **URL Router, Static Files & AutoIndex** | `pkhienko` | `include/http/`, `src/http/` | [modules/router-static-autoindex.md](./modules/router-static-autoindex.md) | Ready |
-| **#9** | **File Uploads, PUT & DELETE Handler** | `pkhienko` | `include/http/`, `src/http/` | [modules/file-uploads-delete.md](./modules/file-uploads-delete.md) | Ready |
-| **#10** | Bonus — Cookies & Session Management | Team | *(TBD)* | *(เพิ่มใน `modules/sessions-cookies.md`)* | Pending |
+| **#2** | Configuration Parser & Utilities | `sklaokli` | `include/config/`, `src/config/`, `src/utils/` | [modules/config.md](./modules/config.md) | Ready |
+| **#5** | HTTP/1.1 Request Parser & Connection Wiring | `pibasri` | `include/http/`, `src/http/` | *(add `modules/http-parser.md`)* | Pending |
+| **#6** | Epoll Poller & Socket Networking | `pibasri` | `include/server/`, `src/server/` | [modules/server.md](./modules/server.md) | Ready |
+| **#7** | CGI Subprocess Engine (RFC 3875) | `sklaokli` | `include/cgi/`, `src/cgi/` | [modules/cgi.md](./modules/cgi.md) | Ready |
+| **#8** | URL Router, Static Files & AutoIndex | `pkhienko` | `include/http/`, `src/http/` | [modules/router.md](./modules/router.md) | Ready |
+| **#9** | File Uploads (`POST`), `PUT` & `DELETE` | `pkhienko` | `include/http/`, `src/http/` | [modules/uploads.md](./modules/uploads.md) | Ready |
+| **#10** | Bonus — Cookies & Session Management | Team | *(deferred)* | *(add `modules/sessions.md`)* | Deferred |
 
-### เอกสารประกอบอื่นๆ (Guides)
-
-- [testing.md](./testing.md) — คู่มือชุดทดสอบ (`tests/tests.mk`, `tests/run_tests.sh`, `TestHarness`, `fixtures/`, `DETAILS=1`, Valgrind)
+> **Pre-evaluation hardening backlog:** Tracked in GitHub **Issue #53** (event-loop per-fd exception handling, CGI stdout size cap, PID-reaping race, `Utils::readFile()` regular-file guard) — scheduled once **#5** is merged.
 
 ---
 
-## แนวทางสำหรับสมาชิกทีมที่จะเพิ่มเอกสารใน `docs/modules/`
+## Conventions for New Module Docs
 
-เพื่อให้เอกสารทุกโมดูลอ่านเข้าใจง่ายและไปในทิศทางเดียวกัน แนะนำให้ตั้งชื่อไฟล์เป็น kebab-case ไว้ใน `docs/modules/` (เช่น `server-poller.md`, `http-request-parser.md`) และมีหัวข้อหลักดังนี้:
+Keep new files in `docs/modules/` in lowercase kebab-case and follow the shared section template:
 
-1. **Overview & Responsibilities** — ขอบเขตหน้าที่, Input/Output, และสิ่งที่โมดูลไม่ได้ทำ
-2. **Architecture & Diagrams** — แผนผังการทำงานด้วย `mermaid` (`flowchart`, `sequenceDiagram`, `classDiagram`)
-3. **File & Function Breakdown** — ไล่โครงสร้างไฟล์, class/struct, และฟังก์ชันสำคัญพร้อมลิงก์อ้างอิง (`../../src/...`)
-4. **Edge Cases & Security / 42 Subject Compliance** — ข้อจำกัด C++98, allowed external functions, การป้องกัน leak/crash
-5. **Testing & Verification** — วิธีรัน test suite และสรุปรายการที่ทดสอบ
-6. **Evaluation Q&A** — คำถามที่มักถูกถามในวัน Peer-Evaluation และแนวคำตอบ
+1. **Scope & Boundaries** — inputs, outputs, and responsibilities owned by sibling modules
+2. **Files & Architecture** — header/source table plus Mermaid diagram
+3. **Key Design Decisions** — core algorithms, edge cases, and invariants
+4. **42 Compliance & Security** — C++98 rules, external functions, leak/fd/crash safety
+5. **Testing** — test suite commands and coverage summary
