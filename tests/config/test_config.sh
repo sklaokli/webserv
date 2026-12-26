@@ -33,8 +33,6 @@ passed=0
 failed=0
 ok_marker='[OK]'
 ko_marker='[KO]'
-mok_marker='[MOK]'
-mko_marker='[MKO]'
 
 print_comparison() {
     width=21
@@ -50,8 +48,10 @@ report() {
     label=$2
     expected=$3
     actual=${4:-'<missing>'}
+    case_total=$((case_total + 1))
     if [ "$result" = OK ]; then
         passed=$((passed + 1))
+        case_passed=$((case_passed + 1))
         marker=$ok_marker
     else
         failed=$((failed + 1))
@@ -60,8 +60,9 @@ report() {
 
     if [ "$format" = details ]; then
         print_comparison "$marker" "$label" "$expected" "$actual"
-    else
-        printf '  %s' "$marker"
+    elif [ "$result" != OK ]; then
+        case_failures="${case_failures}  ${ko_marker} ${label} (expected: ${expected}, actual: ${actual})
+"
     fi
 }
 
@@ -155,9 +156,10 @@ run_fixture() {
     file=$1
     expected_exit=$2
     fixture=${file##*/}
-    if [ "$format" = compact ]; then
-        printf '%-*s' "$fixture_width" "$fixture"
-    else
+    case_passed=0
+    case_total=0
+    case_failures=""
+    if [ "$format" = details ]; then
         printf '%s\n  Input\n' "$fixture"
         if [ -r "$file" ]; then
             awk '{ printf "  %3d | %s\n", NR, $0 }
@@ -232,24 +234,27 @@ run_fixture() {
     fi
     if [ "$memchecked" -eq 1 ]; then
         if [ "$actual_exit" -eq 42 ]; then
-            failed=$((failed + 1))
-            if [ "$format" = details ]; then
-                print_comparison "$mko_marker" 'memory' 'no leaks' 'leaks detected (exit 42)'
-            else
-                printf '  %s' "$mko_marker"
-            fi
+            report KO 'memory' 'no leaks' 'leaks detected (exit 42)'
         else
-            passed=$((passed + 1))
-            if [ "$format" = details ]; then
-                print_comparison "$mok_marker" 'memory' 'no leaks' 'no leaks'
-            else
-                printf '  %s' "$mok_marker"
-            fi
+            report OK 'memory' 'no leaks' 'no leaks'
         fi
     fi
-    printf '\n'
-    if [ "$format" = compact ] && [ "$actual_exit" -eq 42 ]; then
-        printf '%s\n' "$raw_output" | sed -n '/^==/p' | sed 's/^/  /'
+    if [ "$format" = details ]; then
+        printf '\n'
+    else
+        if [ "$case_passed" -eq "$case_total" ]; then
+            case_marker=$ok_marker
+        else
+            case_marker=$ko_marker
+        fi
+        printf '%-*s  %5s  %s\n' "$fixture_width" "$fixture" \
+            "$case_passed/$case_total" "$case_marker"
+        if [ -n "$case_failures" ]; then
+            printf '%s' "$case_failures"
+        fi
+        if [ "$actual_exit" -eq 42 ]; then
+            printf '%s\n' "$raw_output" | sed -n '/^==/p' | sed 's/^/  /'
+        fi
     fi
 }
 

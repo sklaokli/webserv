@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <vector>
 
 namespace TestHarness {
 
@@ -19,6 +20,10 @@ int gFailed = 0;
 bool gDetails = false;
 std::size_t gNameWidth = 26;
 std::size_t gLabelWidth = 24;
+std::string gCaseName;
+int gCasePassed = 0;
+int gCaseTotal = 0;
+std::vector<std::string> gCaseFailures;
 
 } // namespace
 
@@ -53,29 +58,46 @@ void beginSuite(const std::string& title, std::size_t nameWidth,
 }
 
 void beginCase(const std::string& name) {
+	gCaseName = name;
+	gCasePassed = 0;
+	gCaseTotal = 0;
+	gCaseFailures.clear();
 	if (gDetails) {
 		std::cout << name << "\n  Checks\n";
-	} else {
-		std::cout << std::left << std::setw(static_cast<int>(gNameWidth))
-		          << name;
 	}
 }
 
 void endCase() {
-	std::cout << "\n";
-	if (gDetails) std::cout << "\n";
+	if (gDetails) {
+		std::cout << "\n";
+		return;
+	}
+	const std::string ratio =
+	    Utils::toString(gCasePassed) + "/" + Utils::toString(gCaseTotal);
+	const char* marker = (gCasePassed == gCaseTotal) ? "[OK]" : "[KO]";
+	std::cout << std::left << std::setw(static_cast<int>(gNameWidth))
+	          << gCaseName << "  " << std::right << std::setw(5) << ratio
+	          << "  " << marker << "\n";
+	for (std::size_t i = 0; i < gCaseFailures.size(); ++i) {
+		std::cout << gCaseFailures[i] << "\n";
+	}
 }
 
 void report(bool ok, const std::string& label, const std::string& expected,
             const std::string& actual) {
+	++gCaseTotal;
 	if (ok) {
 		++gPassed;
+		++gCasePassed;
 	} else {
 		++gFailed;
 	}
 	const char* marker = ok ? "[OK]" : "[KO]";
 	if (!gDetails) {
-		std::cout << "  " << marker;
+		if (!ok) {
+			gCaseFailures.push_back("  [KO] " + label + " (expected: " +
+			                        expected + ", actual: " + actual + ")");
+		}
 		return;
 	}
 	std::size_t width = gLabelWidth;
