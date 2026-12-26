@@ -6,6 +6,8 @@ INC_DIR		:=	include
 
 SRC_MAIN	:=	main.cpp
 
+SRC_CGI		:=	CgiHandler.cpp
+
 SRC_CONFIG	:=	Config.cpp \
 				ConfigParser.cpp \
 				ServerConfig.cpp \
@@ -28,10 +30,13 @@ SRC_UTILS	:=	Logger.cpp \
 				Utils.cpp
 
 SRC			:=	$(addprefix $(SRC_DIR)/, $(SRC_MAIN)) \
+				$(addprefix $(SRC_DIR)/cgi/, $(SRC_CGI)) \
 				$(addprefix $(SRC_DIR)/config/, $(SRC_CONFIG)) \
 				$(addprefix $(SRC_DIR)/server/, $(SRC_SERVER)) \
 				$(addprefix $(SRC_DIR)/http/, $(SRC_HTTP)) \
 				$(addprefix $(SRC_DIR)/utils/, $(SRC_UTILS))
+
+HDR_CGI		:=	CgiHandler.hpp
 
 HDR_CONFIG	:=	Config.hpp \
 				ConfigParser.hpp \
@@ -56,7 +61,8 @@ HDR_HTTP	:=	AutoIndex.hpp \
 HDR_UTILS	:=	Logger.hpp \
 				Utils.hpp
 
-HDR			:=	$(addprefix $(INC_DIR)/config/, $(HDR_CONFIG)) \
+HDR			:=	$(addprefix $(INC_DIR)/cgi/, $(HDR_CGI)) \
+				$(addprefix $(INC_DIR)/config/, $(HDR_CONFIG)) \
 				$(addprefix $(INC_DIR)/server/, $(HDR_SERVER)) \
 				$(addprefix $(INC_DIR)/http/, $(HDR_HTTP)) \
 				$(addprefix $(INC_DIR)/utils/, $(HDR_UTILS))
@@ -96,7 +102,7 @@ re: fclean
 
 TEST_OBJ	:=	$(filter-out $(OBJ_DIR)/main.o, $(OBJ))
 
-test: test-config test-http test-poller test-connection test-server
+test: test-config test-http test-cgi test-poller test-connection test-server
 
 test-config: $(NAME)
 	RUNNER="$(VALGRIND)" sh tests/config/test.sh ./$(NAME)
@@ -110,6 +116,10 @@ test-router: tests/http/router.cpp $(TEST_OBJ)
 test-upload: tests/http/upload.cpp $(TEST_OBJ)
 	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/upload.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_upload
 	$(VALGRIND) ./$(OBJ_DIR)/test_upload
+
+test-cgi: $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o tests/cgi/test.cpp
+	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/cgi/test.cpp $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_cgi
+	$(VALGRIND) --child-silent-after-fork=yes ./$(OBJ_DIR)/test_cgi
 
 test-poller: tests/server/test_poller.cpp $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
 	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/server/test_poller.cpp \
@@ -141,8 +151,8 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/http/router.cpp tests/http/upload.cpp tests/server/test_poller.cpp tests/server/test_connection.cpp
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/cgi/test.cpp tests/http/router.cpp tests/http/upload.cpp tests/server/test_poller.cpp tests/server/test_connection.cpp
 
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config test-http test-router test-upload test-poller test-connection test-server test-valgrind setup format
+.PHONY: all clean fclean re test test-config test-http test-router test-upload test-cgi test-poller test-connection test-server test-valgrind setup format
