@@ -3,7 +3,7 @@
 - **GitHub Issue:** `#9` (`File Uploads & DELETE Method Handler`, merged via PR `#40`)
 - **Owner:** `pkhienko`
 - **Depends On:** Module `#8` ([router-static-autoindex.md](./router-static-autoindex.md))
-- **Test Suite:** [tests/http/test_upload.cpp](../tests/http/test_upload.cpp) (`58` checks, ผ่าน Valgrind 0 leaks)
+- **Test Suite:** [tests/http/test_upload.cpp](../../tests/http/test_upload.cpp) (`70` checks, ผ่าน Valgrind 0 leaks)
 
 ---
 
@@ -27,9 +27,9 @@
 
 | ไฟล์ Header | ไฟล์ Source | หน้าที่หลัก |
 | :--- | :--- | :--- |
-| [include/http/MultipartParser.hpp](../include/http/MultipartParser.hpp) | [src/http/MultipartParser.cpp](../src/http/MultipartParser.cpp) | `UploadPart(filename, offset, length)`, แกะ `Content-Type` / `Content-Disposition` parameters, ตรวจ boundary & filename, และสแกน boundary แยกช่วงข้อมูลไฟล์ |
-| [include/http/FileMethodHandler.hpp](../include/http/FileMethodHandler.hpp) | [src/http/FileMethodHandler.cpp](../src/http/FileMethodHandler.cpp) | `FileMethodHandler::handle()`, บังคับ `client_max_body_size`, `upload()`, `writeFile()`, `UploadTransaction` (rollback), และ `deleteFile()` |
-| [include/http/Router.hpp](../include/http/Router.hpp) *(L27–30)* | [src/http/Router.cpp](../src/http/Router.cpp) *(L197–202)* | เพิ่ม overload `Router::route(method, target, contentType, body, server)` เพื่อเป็นจุดเข้าหลักจุดเดียวสำหรับ caller |
+| [include/http/MultipartParser.hpp](../../include/http/MultipartParser.hpp) | [src/http/MultipartParser.cpp](../../src/http/MultipartParser.cpp) | `UploadPart(filename, offset, length)`, แกะ `Content-Type` / `Content-Disposition` parameters, ตรวจ boundary & filename, และสแกน boundary แยกช่วงข้อมูลไฟล์ |
+| [include/http/FileMethodHandler.hpp](../../include/http/FileMethodHandler.hpp) | [src/http/FileMethodHandler.cpp](../../src/http/FileMethodHandler.cpp) | `FileMethodHandler::handle()`, บังคับ `client_max_body_size`, `upload()`, `writeFile()`, `UploadTransaction` (rollback), และ `deleteFile()` |
+| [include/http/Router.hpp](../../include/http/Router.hpp) *(L27–30)* | [src/http/Router.cpp](../../src/http/Router.cpp) *(L197–202)* | เพิ่ม overload `Router::route(method, target, contentType, body, server)` เพื่อเป็นจุดเข้าหลักจุดเดียวสำหรับ caller |
 
 ---
 
@@ -126,7 +126,7 @@ flowchart TD
 
 ## 4. เจาะลึกการทำงานทีละคอมโพเนนต์ (Deep Dive)
 
-### 4.1 `MultipartParser` ([MultipartParser.hpp](../include/http/MultipartParser.hpp), [MultipartParser.cpp](../src/http/MultipartParser.cpp))
+### 4.1 `MultipartParser` ([MultipartParser.hpp](../../include/http/MultipartParser.hpp), [MultipartParser.cpp](../../src/http/MultipartParser.cpp))
 
 #### โครงสร้าง Wire Format ของ `multipart/form-data`
 ```text
@@ -147,24 +147,24 @@ Body:
 ```
 
 #### หลักการออกแบบสำคัญ
-1. **Zero-Copy Binary Offsets (`UploadPart`) ([MultipartParser.hpp:9-15](../include/http/MultipartParser.hpp#L9-L15))**
+1. **Zero-Copy Binary Offsets (`UploadPart`) ([MultipartParser.hpp:9-15](../../include/http/MultipartParser.hpp#L9-L15))**
    - เก็บเฉพาะ `filename`, `offset`, `length` ชี้ไปใน `const std::string& body` เดิม
    - ไม่ copy เนื้อไฟล์ซ้ำในหน่วยความจำ และไม่แปลง character encoding ทำให้ไฟล์ binary (PNG, JPEG, PDF, ZIP ที่มี `\0` byte) ไม่เสียหายแม้แต่ byte เดียว
-2. **`parseParameters()` ([MultipartParser.cpp:91-165](../src/http/MultipartParser.cpp#L91-L165))**
+2. **`parseParameters()` ([MultipartParser.cpp:91-165](../../src/http/MultipartParser.cpp#L91-L165))**
    - ใช้แกะทั้ง `Content-Type` และ `Content-Disposition`
    - จำกัดความยาว header ไม่เกิน `8192` bytes, ปฏิเสธ control chars (`< 32` ยกเว้น `\t`, และ `127`)
    - รองรับค่าแบบ token และ quoted-string (`"..."`):
      - ยอมรับ strict quoted-pair เฉพาะ `\"` และ `\\` (ปฏิเสธ escape ที่คลุมเครือเช่น `\b` ด้วย `400`)
    - รองรับ `;` ปิดท้าย (เช่น `multipart/form-data; boundary=abc; `)
    - ปฏิเสธ parameter ซ้ำด้วย `parameters.insert(...).second` (`400`)
-3. **การตรวจสอบ `validBoundary()` และ `validFilename()` ([MultipartParser.cpp:167-199](../src/http/MultipartParser.cpp#L167-L199))**
+3. **การตรวจสอบ `validBoundary()` และ `validFilename()` ([MultipartParser.cpp:167-199](../../src/http/MultipartParser.cpp#L167-L199))**
 
 | ฟังก์ชัน | เงื่อนไขที่ยอมรับ | สิ่งที่ถูกปฏิเสธ |
 | :--- | :--- | :--- |
 | `validBoundary()` | ความยาว `1–70` ตัวอักษร, อักขระ RFC 2046 (`a-z A-Z 0-9 '()+_,-./:=? `), ห้ามลงท้าย space | ว่าง, ยาว > 70, ลงท้าย space, อักขระนอก RFC (`400`) |
 | `validFilename()` | ความยาว `1–255` ตัวอักษร, ชื่อไฟล์แบนระดับเดียว (รองรับช่องว่างตรงกลาง เช่น `my photo (1).png`) | ว่าง, ยาว > 255, `.`, `..`, ลงท้าย `.` หรือ space, มี `/ \ : " < > \| ? *`, หรือ control char (`403`) |
 
-4. **`parsePartHeaders()` ([MultipartParser.cpp:52-88](../src/http/MultipartParser.cpp#L52-L88))**
+4. **`parsePartHeaders()` ([MultipartParser.cpp:52-88](../../src/http/MultipartParser.cpp#L52-L88))**
    - ตรวจรูปแบบ `Key: Value` ของทุกบรรทัดใน part header และกัน header ซ้ำ (`400`)
    - บังคับต้องมี `Content-Disposition: form-data` ที่มี `name` ไม่ว่าง และไม่อนุญาต `filename*` (`400`)
    - ถ้ามี `Content-Transfer-Encoding`:
@@ -172,7 +172,7 @@ Body:
      - ปฏิเสธ encoding ที่ต้อง decode (`base64`, `quoted-printable`) ด้วย **`415 Unsupported Media Type`**
    - ถ้าไม่มี `filename` หรือ `filename=""` (เช่น text input หรือ `<input type="file">` ที่ผู้ใช้ไม่ได้เลือกไฟล์) → ตั้ง `hasFile = false` แล้วข้ามอย่างปลอดภัย
    - ถ้ามี `filename` แต่ไม่ผ่าน `validFilename()` → คืน **`403 Forbidden`**
-5. **`parse()` & `delimiterEnd()` ([MultipartParser.cpp:37-50](../src/http/MultipartParser.cpp#L37-L50), [L201-247](../src/http/MultipartParser.cpp#L201-L247))**
+5. **`parse()` & `delimiterEnd()` ([MultipartParser.cpp:37-50](../../src/http/MultipartParser.cpp#L37-L50), [L201-247](../../src/http/MultipartParser.cpp#L201-L247))**
    - จำกัดจำนวน part สูงสุด `128` parts และขนาด part header ไม่เกิน `16384` bytes (`16 KiB`)
    - เมื่อค้นหา `marker` หรือ `delimiter` แล้วไม่ผ่าน `delimiterEnd()` จะเลื่อนหาต่อจาก **`pos + 1`** / **`dataEnd + 1`** (ไม่ใช่ข้ามทีละความยาว marker) เพื่อป้องกันกรณี pattern ซ้อนทับกัน เช่น boundary คือ `a--a` และข้อมูลมี `--a--a--a` แล้วเผลอข้าม boundary จริง
    - ใช้ `std::set<std::string> names` กันชื่อไฟล์ซ้ำภายใน request เดียวกัน (`409 Conflict`)
@@ -180,26 +180,26 @@ Body:
 
 ---
 
-### 4.2 `FileMethodHandler` ([FileMethodHandler.hpp](../include/http/FileMethodHandler.hpp), [FileMethodHandler.cpp](../src/http/FileMethodHandler.cpp))
+### 4.2 `FileMethodHandler` ([FileMethodHandler.hpp](../../include/http/FileMethodHandler.hpp), [FileMethodHandler.cpp](../../src/http/FileMethodHandler.cpp))
 
-#### 1. `FileMethodHandler::handle()` ([FileMethodHandler.cpp:212-229](../src/http/FileMethodHandler.cpp#L212-L229))
+#### 1. `FileMethodHandler::handle()` ([FileMethodHandler.cpp:212-229](../../src/http/FileMethodHandler.cpp#L212-L229))
 - เรียก `Router::route(method, target, server)` เป็นขั้นตอนแรกเพื่อ normalize URL, เลือก location, ตรวจ `allow_methods`, จัดการ redirect และ `GET`/`HEAD`
 - บังคับ **`client_max_body_size`** (`413 Payload Too Large`) ก่อนแยกส่งทั้ง `CGI_HANDLER` และ `METHOD_HANDLER` ดังนั้น:
   - `POST /small/over.bin` (เกิน `100` bytes) → `413`
   - `POST /cgi-bin/run.py` (เกิน `client_max_body_size`) → `413`
   - `POST /cgi-bin/run.py` (ไม่เกิน limit) → ส่งต่อ `CGI_HANDLER`
 
-#### 2. `upload()` และ `writeFile()` ([FileMethodHandler.cpp:54-164](../src/http/FileMethodHandler.cpp#L54-L164))
+#### 2. `upload()` และ `writeFile()` ([FileMethodHandler.cpp:54-164](../../src/http/FileMethodHandler.cpp#L54-L164))
 - **Config Guard**: ถ้า `!loc || !loc->getUploadEnable() || loc->getUploadStore().empty()` → คืน **`403 Forbidden`**
 - **Raw Binary Upload (`application/octet-stream`)**:
-  - ใช้ `locationSuffix(*loc, result.path)` ([L20-30](../src/http/FileMethodHandler.cpp#L20-L30)) ตัด prefix ของ location ออกอย่างปลอดภัย (รองรับทั้ง `location /uploads` และ `location /`)
+  - ใช้ `locationSuffix(*loc, result.path)` ([L20-30](../../src/http/FileMethodHandler.cpp#L20-L30)) ตัด prefix ของ location ออกอย่างปลอดภัย (รองรับทั้ง `location /uploads` และ `location /`)
   - ลบ `/` นำหน้า 1 ตัว แล้วตรวจด้วย `MultipartParser::validFilename()` — บังคับ flat storage ดังนั้น `/uploads/` (ว่าง) และ `/uploads/sub/a.bin` (มี `/`) จะถูกปฏิเสธด้วย **`403`**
 - **Directory Pinning & Permission Check**:
   - เปิด `upload_store` ด้วย `PathResolver::openBeneath()` แล้วตรวจสิทธิ์เขียนด้วย `writableDirectory()` (`S_ISDIR`, มี write bit, และ `access(..., W_OK | X_OK) == 0`)
-- **Atomic Multi-File Rollback (`UploadTransaction`) ([L54-71](../src/http/FileMethodHandler.cpp#L54-L71))**:
+- **Atomic Multi-File Rollback (`UploadTransaction`) ([L54-71](../../src/http/FileMethodHandler.cpp#L54-L71))**:
   - เตรียมรายชื่อไฟล์ทั้งหมดและสร้าง `HttpResponse(201)` พร้อม `Location:` ให้เสร็จก่อนเริ่มเขียนลงดิสก์
   - หากไฟล์ที่ 2 ชนไฟล์ที่มีอยู่แล้ว (`409`) หรือเขียนพลาดระหว่างทาง เมื่อฟังก์ชัน `return failure(...)` destructor ของ `UploadTransaction` จะเห็น `committed == false` และลบไฟล์ที่เพิ่งสร้างก่อนหน้าทั้งหมดด้วย `std::remove()` โดยไม่แตะไฟล์เก่าที่มีอยู่เดิม
-- **Safe File Creation (`writeFile`) ([L73-106](../src/http/FileMethodHandler.cpp#L73-L106))**:
+- **Safe File Creation (`writeFile`) ([L73-106](../../src/http/FileMethodHandler.cpp#L73-L106))**:
   - สร้างไฟล์ด้วย `open("/proc/self/fd/<dir_fd>/<filename>", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644)`:
     - `O_CREAT | O_EXCL`: รับประกันสร้างไฟล์ใหม่แบบ atomic — ถ้ามีไฟล์ชื่อนี้อยู่แล้วได้ `EEXIST` → **`409 Conflict`**
     - `O_NOFOLLOW`: ป้องกัน symlink attack
@@ -210,7 +210,7 @@ Body:
   - Header `Location`: URL ที่ percent-encode แล้วผ่าน `uploadUrl(*loc, parts[0].filename)` (เช่น `/uploads/my%20photo%20%281%29.png`)
   - กรณีอัปโหลดหลายไฟล์พร้อมกัน: เพิ่ม `Content-Type: text/plain; charset=utf-8` และใส่รายการ URL ทุกไฟล์ (1 URL ต่อบรรทัด) ใน `body`
 
-#### 3. `deleteFile()` ([FileMethodHandler.cpp:166-209](../src/http/FileMethodHandler.cpp#L166-L209))
+#### 3. `deleteFile()` ([FileMethodHandler.cpp:166-209](../../src/http/FileMethodHandler.cpp#L166-L209))
 - **การเลือกฐานโฟลเดอร์ (`upload_store` vs `root`/`alias`)**:
   - เมื่อ `loc->getUploadEnable() && !loc->getUploadStore().empty()` (เช่น `conf/eval.conf` ที่มี `location /upload { upload_store ./www/uploads; }`): ใช้ `base = loc->getUploadStore()` และ `relative = locationSuffix(*loc, result.path)` เพื่อให้ client ที่รับ `Location: /upload/item.bin` จาก `POST` สามารถยิง `DELETE /upload/item.bin` ลบไฟล์เดียวกันได้ตรงเป้า
   - สำหรับ location ทั่วไปที่ไม่ได้เปิด upload (เช่น `location /files` หรือ `location /alias-del`): ใช้ `result.base` และ `result.relativePath` จาก `Router`
@@ -242,7 +242,7 @@ Body:
 ## 6. ความสอดคล้องกับโจทย์ 42 (v24.1) & External Functions
 
 - **ทำไมใช้ `std::remove()` แทน `unlink()`?**
-  - ตาราง External Functions ใน `en.subject.pdf` หน้า 7 (v24.1) **ไม่มี `unlink`** แต่ `std::remove()` อยู่ใน `<cstdio>` มาตรฐาน C++98 (และใน [README.md](../README.md) ระบุเป็นข้อตกลงของทีม)
+  - ตาราง External Functions ใน `en.subject.pdf` หน้า 7 (v24.1) **ไม่มี `unlink`** แต่ `std::remove()` อยู่ใน `<cstdio>` มาตรฐาน C++98 (และใน [README.md](../../README.md) ระบุเป็นข้อตกลงของทีม)
   - แม้บน POSIX `std::remove()` จะลบโฟลเดอร์ว่างได้ แต่โค้ดเราตรวจ `S_ISREG(info.st_mode)` บล็อก directory (`403`) ก่อนเรียก `std::remove()` เสมอ และในการ rollback `UploadTransaction` จะลบเฉพาะไฟล์ปกติที่เราเพิ่งสร้างด้วย `O_CREAT | O_EXCL` เท่านั้น
 - **External symbols (`nm -u` ของ `FileMethodHandler.o` + `MultipartParser.o`):** ใช้เฉพาะ `open`, `close`, `stat`, `access`, `errno`, และ C++98 stdlib (`remove`, `std::ofstream`) — ไม่มี forbidden functions
 
@@ -250,19 +250,19 @@ Body:
 
 ## 7. การทดสอบ (Testing & Verification)
 
-เทสทั้งหมดอยู่ใน [tests/http/test_upload.cpp](../tests/http/test_upload.cpp) (ใช้ `Config::load` จริง, แยก temp directory ใต้ `/tmp`, และลบคืนอัตโนมัติ):
+เทสทั้งหมดอยู่ใน [tests/http/test_upload.cpp](../../tests/http/test_upload.cpp) (ใช้ `Config::load` จริง, แยก temp directory ใต้ `/tmp`, และลบคืนอัตโนมัติ):
 
 | กลุ่มเทส | จำนวนเช็ก | สิ่งที่พิสูจน์ |
 | :--- | :---: | :--- |
 | `upload_config_and_limits` | 11 | `upload_enable off` (`403`), `upload_store` ว่าง (`403`) / ไม่มีอยู่ (`404`) / read-only (`403`), `client_max_body_size` พอดี (`201`) / เกิน 1 byte (`413`) ทั้ง upload และ `POST` CGI |
 | `raw_binary_upload` | 13 | ไฟล์ binary `40 KB+` ที่มี `\0` + `\r\n--boundary`, `GET` กลับมาตรงทุก byte, อัปโหลดซ้ำชน (`409`) ไม่ทับของเดิม, `/uploads/` & nested path (`403`), `application/json` (`415`), `Content-Type` ว่าง (`400`), upload ที่ `location /` |
-| `multipart_upload_rollback` | 12 | Binary + text field + `filename=""` + trailing `;` + `Content-Transfer-Encoding: binary`, `Location` percent-encoded, overlapping boundary `--a--a--a` + 0-byte file, multi-file rollback ตอน `409`, traversal filenames 6 แบบ (`403`), `base64` (`415`), text-only (`400`) |
-| `delete_handler_and_security` | 21 | `DELETE` → `204` (ไม่มี `Content-Length`), `GET` ต่อ → `404`, `DELETE` ซ้ำ → `404`, `eval.conf` `upload_store` pattern, `DELETE` ผ่าน `root` และ `alias`, directory 7 แบบ (`403`), ไฟล์ลงท้าย `/` (`404`), symlink/FIFO/read-only/traversal (`403` โดยไม่แตะไฟล์นอก root), disallowed (`405` + `Allow`) |
+| `multipart_upload_rollback` | 13 | Binary + text field + `filename=""` + trailing `;` + `Content-Transfer-Encoding: binary`, `Location` percent-encoded, overlapping boundary `--a--a--a` + `nosniff` + 0-byte file, multi-file rollback ตอน `409`, traversal filenames 6 แบบ (`403`), `base64` (`415`), text-only (`400`) |
+| `delete_handler_and_security` | 32 | `DELETE` → `204`, `GET`/`POST`/`DELETE` ผ่าน `upload_store` (`eval_store`), `client_max_body_size 0` override `1M`, dotfile upload blocked (`403`), `PUT` create (`201`) / overwrite (`200`) / dotfile & trailing-slash blocked (`403`), directory 7 แบบ (`403`), symlink/FIFO/read-only/traversal (`403`), disallowed (`405` + `Allow`) |
 | `no_fd_leaks` | 1 | วน `POST` + `DELETE` 60 รอบ + missing `DELETE` 100 รอบ (220 operations) แล้วจำนวน open fd ใน `/proc/self/fd` ต้องเท่าเดิม |
 
 ```sh
-make test-upload                   # คอมไพล์และรันผ่าน Valgrind (58 OK, 0 KO)
-./build/test_upload --details      # ดูรายละเอียด expected / actual ทุกเช็ก
+make test-upload                   # คอมไพล์และรันผ่าน Valgrind (70 OK, 0 KO)
+make test-upload DETAILS=1         # ดูรายละเอียด expected / actual ทุกเช็ก
 ```
 
 ---
