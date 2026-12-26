@@ -13,22 +13,29 @@ Poller& Poller::getInstance() {
 	return instance;
 }
 
-Poller::Poller() : _epollFd(::epoll_create(1)) {
+Poller::Poller() : _epollFd(-1) {
+	open();
+}
+
+Poller::~Poller() {
+	close();
+}
+
+void Poller::open() {
+	if (_epollFd >= 0) {
+		return;
+	}
+	_epollFd = ::epoll_create(1);
 	if (_epollFd < 0) {
 		throw std::runtime_error("Poller: epoll_create failed: " +
 		                         std::string(std::strerror(errno)));
 	}
-	int flags = ::fcntl(_epollFd, F_GETFD);
-	if (flags < 0 || ::fcntl(_epollFd, F_SETFD, flags | FD_CLOEXEC) < 0) {
+	if (::fcntl(_epollFd, F_SETFD, FD_CLOEXEC) < 0) {
 		const std::string err = std::strerror(errno);
 		::close(_epollFd);
 		_epollFd = -1;
 		throw std::runtime_error("Poller: fcntl(FD_CLOEXEC) failed: " + err);
 	}
-}
-
-Poller::~Poller() {
-	close();
 }
 
 void Poller::add(int fd, uint32_t events) {

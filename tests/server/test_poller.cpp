@@ -95,6 +95,11 @@ static void testErrorHandlingAndClose() {
 		threw = true;
 	}
 	assert(threw);
+
+	poller.open();
+	assert(poller.isOpen());
+	assert(poller.getFd() >= 0);
+	poller.close();
 }
 
 int main() {

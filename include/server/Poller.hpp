@@ -8,6 +8,7 @@ class Poller {
 public:
 	static Poller& getInstance();
 
+	void open();
 	void add(int fd, uint32_t events);
 	void modify(int fd, uint32_t events);
 	void remove(int fd);
