@@ -18,7 +18,7 @@ if [ ! -x "$webserv" ]; then
     exit 2
 fi
 
-fixtures=tests/config
+fixtures=tests/config/fixtures
 fixture_width=0
 if [ "$format" = compact ]; then
     for file in conf/*.conf "$fixtures"/valid/*.conf "$fixtures"/invalid/*.conf; do

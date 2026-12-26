@@ -76,67 +76,15 @@ struct Fixture {
 		chmod(roStore.c_str(), 0500);
 		writeBytes(root + "/cgi-bin/run.py", "print('hi')");
 
-		std::ostringstream conf;
-		conf << "server {\n"
-		     << "    listen 18998;\n"
-		     << "    root " << root << ";\n"
-		     << "    index index.html;\n"
-		     << "    client_max_body_size 1M;\n"
-		     << "    location / { allow_methods GET; }\n"
-		     << "    location /uploads {\n"
-		     << "        allow_methods GET POST DELETE;\n"
-		     << "        upload_enable on;\n"
-		     << "        upload_store " << uploads << ";\n"
-		     << "    }\n"
-		     << "    location /eval-upload {\n"
-		     << "        allow_methods GET POST DELETE;\n"
-		     << "        upload_enable on;\n"
-		     << "        upload_store " << evalStore << ";\n"
-		     << "    }\n"
-		     << "    location /unlimited {\n"
-		     << "        allow_methods POST DELETE;\n"
-		     << "        client_max_body_size 0;\n"
-		     << "        upload_enable on;\n"
-		     << "        upload_store " << uploads << ";\n"
-		     << "    }\n"
-		     << "    location /put_test {\n"
-		     << "        allow_methods GET PUT DELETE;\n"
-		     << "        alias " << aliasDir << ";\n"
-		     << "    }\n"
-		     << "    location /small {\n"
-		     << "        allow_methods POST DELETE;\n"
-		     << "        client_max_body_size 100;\n"
-		     << "        upload_enable on;\n"
-		     << "        upload_store " << uploads << ";\n"
-		     << "    }\n"
-		     << "    location /disabled {\n"
-		     << "        allow_methods POST DELETE;\n"
-		     << "        upload_enable off;\n"
-		     << "        upload_store " << uploads << ";\n"
-		     << "    }\n"
-		     << "    location /missing-store {\n"
-		     << "        allow_methods POST;\n"
-		     << "        upload_enable on;\n"
-		     << "        upload_store " << base << "/does-not-exist;\n"
-		     << "    }\n"
-		     << "    location /ro-store {\n"
-		     << "        allow_methods POST DELETE;\n"
-		     << "        upload_enable on;\n"
-		     << "        upload_store " << roStore << ";\n"
-		     << "    }\n"
-		     << "    location /files { allow_methods GET DELETE; }\n"
-		     << "    location /alias-del {\n"
-		     << "        allow_methods GET DELETE;\n"
-		     << "        alias " << aliasDir << ";\n"
-		     << "    }\n"
-		     << "    location /cgi-bin {\n"
-		     << "        allow_methods GET POST;\n"
-		     << "        client_max_body_size 50;\n"
-		     << "        cgi_ext .py /usr/bin/python3;\n"
-		     << "    }\n"
-		     << "    location /get-only { allow_methods GET; }\n"
-		     << "}\n";
-		writeBytes(confPath, conf.str());
+		std::map<std::string, std::string> vars;
+		vars["BASE"] = base;
+		vars["ROOT"] = root;
+		vars["UPLOADS"] = uploads;
+		vars["EVAL_STORE"] = evalStore;
+		vars["RO_STORE"] = roStore;
+		vars["ALIAS_DIR"] = aliasDir;
+		writeBytes(confPath, TestHarness::renderTemplate(
+		                         "tests/http/fixtures/upload.conf.in", vars));
 	}
 
 	~Fixture() {

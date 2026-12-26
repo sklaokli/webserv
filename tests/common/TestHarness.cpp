@@ -205,4 +205,23 @@ int countOpenFds() {
 	return count;
 }
 
+std::string renderTemplate(const std::string& templatePath,
+                           const std::map<std::string, std::string>& vars) {
+	std::ifstream in(templatePath.c_str(), std::ios::in | std::ios::binary);
+	if (!in) throw std::runtime_error("renderTemplate failed: " + templatePath);
+	std::ostringstream buffer;
+	buffer << in.rdbuf();
+	std::string text = buffer.str();
+	for (std::map<std::string, std::string>::const_iterator it = vars.begin();
+	     it != vars.end(); ++it) {
+		const std::string token = "{{" + it->first + "}}";
+		std::size_t pos = 0;
+		while ((pos = text.find(token, pos)) != std::string::npos) {
+			text.replace(pos, token.size(), it->second);
+			pos += it->second.size();
+		}
+	}
+	return text;
+}
+
 } // namespace TestHarness

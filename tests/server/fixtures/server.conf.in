@@ -1,0 +1,29 @@
+server {
+    listen {{PORT1}};
+    host 127.0.0.1;
+    server_name first.local;
+    root {{ROOT}};
+    location / {
+        allow_methods GET;
+    }
+}
+
+server {
+    listen {{PORT1}};
+    host 127.0.0.1;
+    server_name shared.local;
+    root {{ROOT}};
+    location / {
+        allow_methods GET;
+    }
+}
+
+server {
+    listen {{PORT2}};
+    host 127.0.0.1;
+    server_name second.local;
+    root {{ROOT}};
+    location / {
+        allow_methods GET;
+    }
+}

@@ -10,7 +10,6 @@
 #include <cstring>
 #include <ctime>
 #include <fcntl.h>
-#include <fstream>
 #include <iostream>
 #include <netinet/in.h>
 #include <stdexcept>
@@ -55,17 +54,12 @@ static int findFreePort() {
 static std::string writeTempConfig(int port) {
 	const std::string path =
 	    "/tmp/webserv_test_connection_" + Utils::toString(::getpid()) + ".conf";
-	std::ofstream out(path.c_str());
-	if (!out.is_open()) throw std::runtime_error("failed to create config");
-	out << "server {\n"
-	    << "    listen " << port << ";\n"
-	    << "    host 127.0.0.1;\n"
-	    << "    root ./www;\n"
-	    << "    location / {\n"
-	    << "        allow_methods GET;\n"
-	    << "    }\n"
-	    << "}\n";
-	out.close();
+	std::map<std::string, std::string> vars;
+	vars["PORT"] = Utils::toString(port);
+	vars["ROOT"] = "tests/server/fixtures/www";
+	TestHarness::writeBytes(
+	    path, TestHarness::renderTemplate(
+	              "tests/server/fixtures/connection.conf.in", vars));
 	return path;
 }
 

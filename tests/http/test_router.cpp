@@ -111,45 +111,11 @@ struct Fixture {
 		writeBytes(root + "/private/secret.txt", "private");
 		chmod((root + "/private").c_str(), 0600);
 
-		std::ostringstream conf;
-		conf << "server {\n"
-		     << "    listen 18999;\n"
-		     << "    root " << root << ";\n"
-		     << "    index index.html;\n"
-		     << "    error_page 404 /custom404.html;\n"
-		     << "    error_page 405 custom405.html;\n"
-		     << "    location / {\n"
-		     << "        allow_methods GET HEAD POST;\n"
-		     << "        autoindex off;\n"
-		     << "        cgi_ext .py /usr/bin/python3;\n"
-		     << "    }\n"
-		     << "    location /listing/ {\n"
-		     << "        allow_methods GET HEAD;\n"
-		     << "        autoindex on;\n"
-		     << "    }\n"
-		     << "    location /off/ { autoindex off; }\n"
-		     << "    location /indexed/ { index home.html; }\n"
-		     << "    location /restricted/ { allow_methods POST DELETE; }\n"
-		     << "    location /move { return 301 /new-path; }\n"
-		     << "    location /assets/ {\n"
-		     << "        root " << root << ";\n"
-		     << "        allow_methods GET HEAD;\n"
-		     << "    }\n"
-		     << "    location /alias/ {\n"
-		     << "        alias " << alias << ";\n"
-		     << "        allow_methods GET HEAD POST;\n"
-		     << "        cgi_ext .bla /bin/true;\n"
-		     << "    }\n"
-		     << "    location /alias/deep/ { return 302 /deep-wins; }\n"
-		     << "    location /cgidir/ {\n"
-		     << "        index index.py;\n"
-		     << "        allow_methods GET POST DELETE;\n"
-		     << "        cgi_ext .py /usr/bin/python3;\n"
-		     << "    }\n"
-		     << "    location /bad-index/ { autoindex on; }\n"
-		     << "    location /dir-index/ { autoindex on; }\n"
-		     << "}\n";
-		writeBytes(confPath, conf.str());
+		std::map<std::string, std::string> vars;
+		vars["ROOT"] = root;
+		vars["ALIAS"] = alias;
+		writeBytes(confPath, TestHarness::renderTemplate(
+		                         "tests/http/fixtures/router.conf.in", vars));
 	}
 
 	~Fixture() {

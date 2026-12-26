@@ -2,6 +2,7 @@
 #define TESTHARNESS_HPP
 
 #include <cstddef>
+#include <map>
 #include <string>
 
 namespace TestHarness {
@@ -31,6 +32,8 @@ std::string readBytes(const std::string& path);
 bool pathExists(const std::string& path);
 void removeTree(const std::string& path);
 int countOpenFds();
+std::string renderTemplate(const std::string& templatePath,
+                           const std::map<std::string, std::string>& vars);
 
 } // namespace TestHarness
 
