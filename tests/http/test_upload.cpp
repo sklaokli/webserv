@@ -1,3 +1,4 @@
+#include "common/TestHarness.hpp"
 #include "config/Config.hpp"
 #include "http/FileMethodHandler.hpp"
 #include "http/HttpResponse.hpp"
@@ -6,148 +7,26 @@
 #include "utils/Logger.hpp"
 #include "utils/Utils.hpp"
 #include <cstddef>
-#include <cstdio>
-#include <dirent.h>
-#include <fstream>
-#include <iomanip>
 #include <iostream>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
-static int gPassed = 0;
-static int gFailed = 0;
-static bool gDetails = false;
-static std::size_t gNameWidth = 28;
-
-static void beginCase(const std::string& name) {
-	if (gDetails) {
-		std::cout << name << "\n  Checks\n";
-	} else {
-		std::cout << std::left << std::setw(static_cast<int>(gNameWidth))
-		          << name;
-	}
-}
-
-static void endCase() {
-	std::cout << "\n";
-	if (gDetails) std::cout << "\n";
-}
-
-static void report(bool ok, const std::string& label,
-                   const std::string& expected, const std::string& actual) {
-	if (ok) {
-		++gPassed;
-	} else {
-		++gFailed;
-	}
-	const char* marker = ok ? "[OK]" : "[KO]";
-	if (!gDetails) {
-		std::cout << "  " << marker;
-		return;
-	}
-	std::size_t width = 26;
-	if (label.size() > width) width = label.size();
-	std::cout << "    " << marker << " " << std::left
-	          << std::setw(static_cast<int>(width)) << label
-	          << "  expected: " << expected << "\n"
-	          << std::string(width + 11, ' ') << "actual:   " << actual << "\n";
-}
-
-static void checkBool(bool actual, bool expected, const std::string& label) {
-	report(actual == expected, label, expected ? "true" : "false",
-	       actual ? "true" : "false");
-}
-
-static void checkInt(int actual, int expected, const std::string& label) {
-	report(actual == expected, label, Utils::toString(expected),
-	       Utils::toString(actual));
-}
-
-static void checkStr(const std::string& actual, const std::string& expected,
-                     const std::string& label) {
-	report(actual == expected, label, expected, actual);
-}
-
-static void checkContains(const std::string& haystack,
-                          const std::string& needle, const std::string& label) {
-	report(haystack.find(needle) != std::string::npos, label,
-	       "contains '" + needle + "'",
-	       haystack.size() > 80 ? haystack.substr(0, 80) + "..." : haystack);
-}
-
-static void checkNotContains(const std::string& haystack,
-                             const std::string& needle,
-                             const std::string& label) {
-	report(haystack.find(needle) == std::string::npos, label,
-	       "omits '" + needle + "'",
-	       haystack.size() > 80 ? haystack.substr(0, 80) + "..." : haystack);
-}
-
-static void makeDir(const std::string& path) {
-	if (mkdir(path.c_str(), 0755) != 0)
-		throw std::runtime_error("mkdir failed: " + path);
-}
-
-static void writeBytes(const std::string& path, const std::string& data) {
-	std::ofstream out(path.c_str(), std::ios::out | std::ios::binary);
-	if (!out) throw std::runtime_error("writeBytes failed: " + path);
-	out.write(data.data(), static_cast<std::streamsize>(data.size()));
-	out.close();
-	if (out.fail())
-		throw std::runtime_error("writeBytes close failed: " + path);
-}
-
-static std::string readBytes(const std::string& path) {
-	std::ifstream in(path.c_str(), std::ios::in | std::ios::binary);
-	if (!in) return "";
-	std::ostringstream out;
-	out << in.rdbuf();
-	return out.str();
-}
-
-static bool pathExists(const std::string& path) {
-	struct stat info;
-	return lstat(path.c_str(), &info) == 0;
-}
-
-static void removeTree(const std::string& path) {
-	struct stat info;
-	if (lstat(path.c_str(), &info) != 0) return;
-	if (S_ISDIR(info.st_mode)) {
-		chmod(path.c_str(), 0700);
-		DIR* dir = opendir(path.c_str());
-		if (dir != NULL) {
-			struct dirent* entry;
-			while ((entry = readdir(dir)) != NULL) {
-				std::string name = entry->d_name;
-				if (name == "." || name == "..") continue;
-				removeTree(path + "/" + name);
-			}
-			closedir(dir);
-		}
-		rmdir(path.c_str());
-	} else {
-		chmod(path.c_str(), 0600);
-		std::remove(path.c_str());
-	}
-}
-
-static int countOpenFds() {
-	DIR* dir = opendir("/proc/self/fd");
-	if (dir == NULL) return -1;
-	int count = 0;
-	struct dirent* entry;
-	while ((entry = readdir(dir)) != NULL) {
-		std::string name = entry->d_name;
-		if (name != "." && name != "..") ++count;
-	}
-	closedir(dir);
-	return count;
-}
+using TestHarness::beginCase;
+using TestHarness::checkBool;
+using TestHarness::checkContains;
+using TestHarness::checkInt;
+using TestHarness::checkNotContains;
+using TestHarness::checkStr;
+using TestHarness::countOpenFds;
+using TestHarness::endCase;
+using TestHarness::makeDir;
+using TestHarness::pathExists;
+using TestHarness::readBytes;
+using TestHarness::removeTree;
+using TestHarness::writeBytes;
 
 static std::string headerValue(const HttpResponse& res,
                                const std::string& key) {
@@ -562,22 +441,10 @@ static void testNoFdLeaks(const ServerConfig& server) {
 }
 
 int main(int argc, char** argv) {
-	if (argc == 2) {
-		const std::string arg = argv[1];
-		if (arg == "--details" || arg == "--verbose") {
-			gDetails = true;
-		} else if (arg != "--compact" && arg != "--named") {
-			std::cerr << "Usage: " << argv[0] << " [--compact|--details]\n";
-			return 2;
-		}
-	} else if (argc > 2) {
-		std::cerr << "Usage: " << argv[0] << " [--compact|--details]\n";
-		return 2;
-	}
+	if (!TestHarness::parseArgs(argc, argv)) return 2;
 
 	Logger::setLogLevel(Logger::ERROR);
-
-	std::cout << "[webserv upload]\n\n";
+	TestHarness::beginSuite("webserv upload", 28, 26);
 	try {
 		Fixture fix;
 		const Config config = Config::load(fix.confPath);
@@ -592,8 +459,5 @@ int main(int argc, char** argv) {
 		std::cerr << "Test harness error: " << e.what() << "\n";
 		return 1;
 	}
-
-	if (!gDetails) std::cout << "\n";
-	std::cout << gPassed << " OK, " << gFailed << " KO\n";
-	return gFailed == 0 ? 0 : 1;
+	return TestHarness::finishSuite();
 }

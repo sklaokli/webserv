@@ -2,7 +2,7 @@
 
 - **GitHub Issue:** `#8` (`URL Router, Static Files & AutoIndex`, merged via PR `#39`)
 - **Owner:** `pkhienko`
-- **Test Suite:** [tests/http/router.cpp](../tests/http/router.cpp) (`72` checks, ผ่าน Valgrind 0 leaks)
+- **Test Suite:** [tests/http/test_router.cpp](../tests/http/test_router.cpp) (`72` checks, ผ่าน Valgrind 0 leaks)
 
 ---
 
@@ -333,7 +333,7 @@ flowchart LR
 
 ## 6. การทดสอบ (Testing & Verification)
 
-เทสทั้งหมดอยู่ใน [tests/http/router.cpp](../tests/http/router.cpp) (ใช้ `Config::load` จริง สร้าง temp fixture ใต้ `/tmp` และลบคืนอัตโนมัติ):
+เทสทั้งหมดอยู่ใน [tests/http/test_router.cpp](../tests/http/test_router.cpp) (ใช้ `Config::load` จริง สร้าง temp fixture ใต้ `/tmp` และลบคืนอัตโนมัติ):
 
 | กลุ่มเทส | จำนวนเช็ก | สิ่งที่พิสูจน์ |
 | :--- | :---: | :--- |

@@ -6,7 +6,7 @@
 
 `webserv` is a non-blocking HTTP server written in C++98 (without external libraries) for the 42 School curriculum. Its goal is to implement core HTTP server mechanics — listening on multiple `interface:port` endpoints through a single `epoll` loop, serving static websites and directory listings, handling `GET`, `POST`, and `DELETE` requests (including file uploads and chunked bodies), routing via an NGINX-inspired configuration file, and executing CGI scripts.
 
-> **Status:** Configuration (`107` checks), HTTP routing/static files/autoindex/uploads/`DELETE` (`72` router + `58` upload checks), and the `epoll` server networking core (`Poller`, `ListenSocket`, `Connection`, `Server`) are implemented and tested. HTTP request parsing, wiring `Connection` to `Router`, and CGI integration are not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
+> **Status:** Configuration (`107` checks), HTTP routing/static files/autoindex/uploads/`DELETE` (`72` router + `58` upload checks), non-blocking CGI (`23` checks), and the `epoll` server networking core (`Poller`, `ListenSocket`, `Connection`, `Server`) are implemented and tested. HTTP request parsing and wiring `Connection` to `Router`/`CgiHandler` remain.
 
 ## Instructions
 
@@ -38,16 +38,18 @@ make format       # autoformat all .cpp/.hpp files with clang-format
 ### Tests
 
 ```sh
-make test                                    # run active test suites (includes Valgrind checks)
-make test-config                             # run config tests (compact output)
-make test-http                               # run HTTP unit tests (router + upload)
-make test-router                             # run router, static file, and autoindex tests
-make test-upload                             # run upload and delete tests
-make test-poller                             # run epoll Poller unit tests
-make test-connection                         # run ListenSocket and Connection unit tests
-make test-server                             # run Server integration tests
-make test-valgrind                           # run Server integration tests under Valgrind
-sh tests/config/test.sh --details ./webserv  # run config tests with full output
+make test                                           # run all active test suites (includes Valgrind checks)
+make test-config                                    # run config tests (compact output)
+make test-http                                      # run HTTP unit tests (router + upload)
+make test-router                                    # run router, static file, and autoindex tests
+make test-upload                                    # run upload and delete tests
+make test-cgi                                       # run non-blocking CGI tests
+make test-server                                    # run all server tests (poller + connection + e2e)
+make test-poller                                    # run epoll Poller unit tests
+make test-connection                                # run ListenSocket and Connection unit tests
+make test-server-e2e                                # run Server Python integration tests
+make test-valgrind                                  # run Server integration tests under Valgrind
+sh tests/config/test_config.sh --details ./webserv  # run config tests with full output
 ```
 
 ## Configuration
@@ -96,20 +98,24 @@ All non-repeatable directives reject duplicates within the same block.
 │   ├── default.conf
 │   └── eval.conf
 ├── include/
+│   ├── cgi/             # CgiHandler
 │   ├── config/          # Config, ConfigParser, ServerConfig, LocationConfig
 │   ├── http/            # Router, PathResolver, AutoIndex, MimeTypes, HttpResponse, FileMethodHandler, MultipartParser
 │   ├── server/          # Poller, ListenSocket, Connection, Server, IEventHandler, IRequestHandler
 │   └── utils/           # Logger, Utils
 ├── src/
 │   ├── main.cpp
+│   ├── cgi/
 │   ├── config/
 │   ├── http/
 │   ├── server/
 │   └── utils/
 ├── tests/
-│   ├── config/          # test.sh, valid/, invalid/
-│   ├── http/            # router.cpp, upload.cpp, test.sh (stub), requests/, www/
-│   ├── network/         # test.sh (stub)
+│   ├── tests.mk         # test targets (included by root Makefile)
+│   ├── common/          # shared C++ TestHarness
+│   ├── cgi/             # test_cgi.cpp, scripts/
+│   ├── config/          # test_config.sh, valid/, invalid/
+│   ├── http/            # test_router.cpp, test_upload.cpp, requests/, www/
 │   └── server/          # test_poller.cpp, test_connection.cpp, test_server.py
 ├── .clang-format
 ├── .editorconfig

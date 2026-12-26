@@ -3,7 +3,7 @@
 - **GitHub Issue:** `#9` (`File Uploads & DELETE Method Handler`, merged via PR `#40`)
 - **Owner:** `pkhienko`
 - **Depends On:** Module `#8` ([router-static-autoindex.md](./router-static-autoindex.md))
-- **Test Suite:** [tests/http/upload.cpp](../tests/http/upload.cpp) (`58` checks, ผ่าน Valgrind 0 leaks)
+- **Test Suite:** [tests/http/test_upload.cpp](../tests/http/test_upload.cpp) (`58` checks, ผ่าน Valgrind 0 leaks)
 
 ---
 
@@ -250,7 +250,7 @@ Body:
 
 ## 7. การทดสอบ (Testing & Verification)
 
-เทสทั้งหมดอยู่ใน [tests/http/upload.cpp](../tests/http/upload.cpp) (ใช้ `Config::load` จริง, แยก temp directory ใต้ `/tmp`, และลบคืนอัตโนมัติ):
+เทสทั้งหมดอยู่ใน [tests/http/test_upload.cpp](../tests/http/test_upload.cpp) (ใช้ `Config::load` จริง, แยก temp directory ใต้ `/tmp`, และลบคืนอัตโนมัติ):
 
 | กลุ่มเทส | จำนวนเช็ก | สิ่งที่พิสูจน์ |
 | :--- | :---: | :--- |

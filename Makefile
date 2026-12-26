@@ -71,7 +71,6 @@ OBJ			:=	$(SRC:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 DEP			:=	$(OBJ:%.o=%.d)
 
 CXX					:=	c++
-VALGRIND			:=	valgrind -q --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=42
 CLANG_FORMAT_VER	:=	18.1.8
 VENV_DIR			:=	.venv
 CLANG_FORMAT		?=	$(shell test -x $(VENV_DIR)/bin/clang-format && echo $(VENV_DIR)/bin/clang-format || echo clang-format)
@@ -100,43 +99,6 @@ fclean: clean
 re: fclean
 	$(MAKE) all
 
-TEST_OBJ	:=	$(filter-out $(OBJ_DIR)/main.o, $(OBJ))
-
-test: test-config test-http test-cgi test-poller test-connection test-server
-
-test-config: $(NAME)
-	RUNNER="$(VALGRIND)" sh tests/config/test.sh ./$(NAME)
-
-test-http: test-router test-upload
-
-test-router: tests/http/router.cpp $(TEST_OBJ)
-	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/router.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_router
-	$(VALGRIND) ./$(OBJ_DIR)/test_router
-
-test-upload: tests/http/upload.cpp $(TEST_OBJ)
-	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/http/upload.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_upload
-	$(VALGRIND) ./$(OBJ_DIR)/test_upload
-
-test-cgi: $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o tests/cgi/test.cpp
-	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/cgi/test.cpp $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_cgi
-	$(VALGRIND) --child-silent-after-fork=yes ./$(OBJ_DIR)/test_cgi
-
-test-poller: tests/server/test_poller.cpp $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
-	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/server/test_poller.cpp \
-		$(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o \
-		$(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_poller
-	$(VALGRIND) ./$(OBJ_DIR)/test_poller
-
-test-connection: tests/server/test_connection.cpp $(TEST_OBJ)
-	$(CXX) -I$(INC_DIR) $(CXXFLAGS) tests/server/test_connection.cpp $(TEST_OBJ) -o $(OBJ_DIR)/test_connection
-	$(VALGRIND) ./$(OBJ_DIR)/test_connection
-
-test-server: $(NAME)
-	python3 tests/server/test_server.py ./$(NAME)
-
-test-valgrind: $(NAME)
-	python3 tests/server/test_server.py --valgrind ./$(NAME)
-
 setup:
 	git config core.hooksPath .githooks
 	@if [ ! -x "$(VENV_DIR)/bin/clang-format" ]; then \
@@ -151,8 +113,9 @@ setup:
 	fi
 
 format:
-	$(CLANG_FORMAT) -i $(SRC) $(HDR) tests/cgi/test.cpp tests/http/router.cpp tests/http/upload.cpp tests/server/test_poller.cpp tests/server/test_connection.cpp
+	$(CLANG_FORMAT) -i $(SRC) $(HDR) $(TEST_FMT_FILES)
 
+-include tests/tests.mk
 -include $(DEP)
 
-.PHONY: all clean fclean re test test-config test-http test-router test-upload test-cgi test-poller test-connection test-server test-valgrind setup format
+.PHONY: all clean fclean re setup format
