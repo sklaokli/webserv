@@ -17,38 +17,21 @@ def find_free_port():
         return s.getsockname()[1]
 
 
-def write_config(port1, port2):
+def write_config(port1, port2, root=None):
+    fixtures_dir = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "fixtures"
+    )
+    if root is None:
+        root = os.path.join(fixtures_dir, "www")
+    template_path = os.path.join(fixtures_dir, "server.conf.in")
+    with open(template_path, "r") as tmpl:
+        content = (
+            tmpl.read()
+            .replace("{{PORT1}}", str(port1))
+            .replace("{{PORT2}}", str(port2))
+            .replace("{{ROOT}}", root)
+        )
     fd, path = tempfile.mkstemp(prefix="webserv_test_", suffix=".conf")
-    content = f"""server {{
-    listen {port1};
-    host 127.0.0.1;
-    server_name first.local;
-    root ./www;
-    location / {{
-        allow_methods GET;
-    }}
-}}
-
-server {{
-    listen {port1};
-    host 127.0.0.1;
-    server_name shared.local;
-    root ./www;
-    location / {{
-        allow_methods GET;
-    }}
-}}
-
-server {{
-    listen {port2};
-    host 127.0.0.1;
-    server_name second.local;
-    root ./www;
-    location / {{
-        allow_methods GET;
-    }}
-}}
-"""
     with os.fdopen(fd, "w") as f:
         f.write(content)
     return path

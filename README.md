@@ -39,7 +39,8 @@ make format       # autoformat all .cpp/.hpp files with clang-format
 
 ```sh
 make test                                           # run all active test suites (includes Valgrind checks)
-make test-config                                    # run config tests (compact output)
+make test DETAILS=1                                 # run all suites with detailed per-check output
+make test-config                                    # run config tests (add DETAILS=1 for verbose output)
 make test-http                                      # run HTTP unit tests (router + upload)
 make test-router                                    # run router, static file, and autoindex tests
 make test-upload                                    # run upload and delete tests
@@ -49,7 +50,6 @@ make test-poller                                    # run epoll Poller unit test
 make test-connection                                # run ListenSocket and Connection unit tests
 make test-server-e2e                                # run Server Python integration tests
 make test-valgrind                                  # run Server integration tests under Valgrind
-sh tests/config/test_config.sh --details ./webserv  # run config tests with full output
 ```
 
 ## Configuration
@@ -112,12 +112,12 @@ All non-repeatable directives reject duplicates within the same block.
 │   └── utils/
 ├── tests/
 │   ├── tests.mk         # test targets (included by root Makefile)
-│   ├── run_tests.sh     # runs all suites and prints summary report
+│   ├── run_tests.sh     # single test runner and summary reporter
 │   ├── common/          # shared C++ TestHarness
-│   ├── cgi/             # test_cgi.cpp, scripts/
-│   ├── config/          # test_config.sh, valid/, invalid/
-│   ├── http/            # test_router.cpp, test_upload.cpp, requests/, www/
-│   └── server/          # test_poller.cpp, test_connection.cpp, test_server.py
+│   ├── cgi/             # test_cgi.cpp, fixtures/
+│   ├── config/          # test_config.sh, fixtures/ (valid/, invalid/)
+│   ├── http/            # test_router.cpp, test_upload.cpp, fixtures/
+│   └── server/          # test_poller.cpp, test_connection.cpp, test_server.py, fixtures/
 ├── .clang-format
 ├── .editorconfig
 ├── .github/

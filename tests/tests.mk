@@ -2,6 +2,7 @@ TEST_DIR			:=	tests
 TEST_OBJ			:=	$(filter-out $(OBJ_DIR)/main.o, $(OBJ))
 TEST_HARNESS_OBJ	:=	$(OBJ_DIR)/tests/common/TestHarness.o
 TEST_CPPFLAGS		:=	-I$(INC_DIR) -I$(TEST_DIR)
+TEST_FLAGS			:=	$(if $(DETAILS),--details,)
 VALGRIND			:=	valgrind -q --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=42
 
 TEST_FMT_FILES		:=	$(TEST_DIR)/common/TestHarness.hpp \
@@ -32,43 +33,35 @@ $(OBJ_DIR)/test_connection: $(TEST_DIR)/server/test_connection.cpp $(TEST_HARNES
 	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(TEST_OBJ) -o $@
 
 test: $(NAME) $(OBJ_DIR)/test_router $(OBJ_DIR)/test_upload $(OBJ_DIR)/test_cgi $(OBJ_DIR)/test_poller $(OBJ_DIR)/test_connection
-	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh ./$(NAME) $(OBJ_DIR)
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh $(TEST_FLAGS) ./$(NAME) $(OBJ_DIR)
 
 test-config: $(NAME)
-	@RUNNER="$(VALGRIND)" sh $(TEST_DIR)/config/test_config.sh ./$(NAME)
-	@printf '\n'
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh --suite config $(TEST_FLAGS) ./$(NAME) $(OBJ_DIR)
 
 test-http: test-router test-upload
 
 test-router: $(OBJ_DIR)/test_router
-	@$(VALGRIND) ./$(OBJ_DIR)/test_router
-	@printf '\n'
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh --suite router $(TEST_FLAGS) ./$(NAME) $(OBJ_DIR)
 
 test-upload: $(OBJ_DIR)/test_upload
-	@$(VALGRIND) ./$(OBJ_DIR)/test_upload
-	@printf '\n'
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh --suite upload $(TEST_FLAGS) ./$(NAME) $(OBJ_DIR)
 
 test-cgi: $(OBJ_DIR)/test_cgi
-	@$(VALGRIND) --child-silent-after-fork=yes ./$(OBJ_DIR)/test_cgi
-	@printf '\n'
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh --suite cgi $(TEST_FLAGS) ./$(NAME) $(OBJ_DIR)
 
 test-server: test-poller test-connection test-server-e2e
 
 test-poller: $(OBJ_DIR)/test_poller
-	@$(VALGRIND) ./$(OBJ_DIR)/test_poller
-	@printf '\n'
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh --suite poller $(TEST_FLAGS) ./$(NAME) $(OBJ_DIR)
 
 test-connection: $(OBJ_DIR)/test_connection
-	@$(VALGRIND) ./$(OBJ_DIR)/test_connection
-	@printf '\n'
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh --suite connection $(TEST_FLAGS) ./$(NAME) $(OBJ_DIR)
 
 test-server-e2e: $(NAME)
-	@python3 $(TEST_DIR)/server/test_server.py ./$(NAME)
-	@printf '\n'
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh --suite server-e2e $(TEST_FLAGS) ./$(NAME) $(OBJ_DIR)
 
 test-server-valgrind: $(NAME)
-	@python3 $(TEST_DIR)/server/test_server.py --valgrind ./$(NAME)
-	@printf '\n'
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh --suite server-valgrind $(TEST_FLAGS) ./$(NAME) $(OBJ_DIR)
 
 test-valgrind: test-server-valgrind
 

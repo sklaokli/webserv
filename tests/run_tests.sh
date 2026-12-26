@@ -1,17 +1,66 @@
 #!/bin/sh
 set -eu
 
+suite=""
 mode=""
-case ${1:-} in
-    --compact|--named|--details|--verbose)
-        mode=$1
-        shift
-        ;;
-esac
+while [ "$#" -gt 0 ]; do
+    case $1 in
+        --suite)
+            shift
+            suite=${1:?missing suite name}
+            shift
+            ;;
+        --compact|--named|--details|--verbose)
+            mode=$1
+            shift
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
 
 webserv=${1:-./webserv}
 obj_dir=${2:-build}
 valgrind_cmd=${VALGRIND:-valgrind -q --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=42}
+
+exec_suite() {
+    case $1 in
+        config)
+            env RUNNER="$valgrind_cmd" sh tests/config/test_config.sh ${mode:+"$mode"} "$webserv"
+            ;;
+        router)
+            $valgrind_cmd "./${obj_dir}/test_router" ${mode:+"$mode"}
+            ;;
+        upload)
+            $valgrind_cmd "./${obj_dir}/test_upload" ${mode:+"$mode"}
+            ;;
+        cgi)
+            $valgrind_cmd --child-silent-after-fork=yes "./${obj_dir}/test_cgi" ${mode:+"$mode"}
+            ;;
+        poller)
+            $valgrind_cmd "./${obj_dir}/test_poller" ${mode:+"$mode"}
+            ;;
+        connection)
+            $valgrind_cmd "./${obj_dir}/test_connection" ${mode:+"$mode"}
+            ;;
+        server-e2e)
+            python3 tests/server/test_server.py ${mode:+"$mode"} "$webserv"
+            ;;
+        server|server-valgrind)
+            python3 tests/server/test_server.py --valgrind ${mode:+"$mode"} "$webserv"
+            ;;
+        *)
+            printf 'Unknown test suite: %s\n' "$1" >&2
+            return 2
+            ;;
+    esac
+}
+
+if [ -n "$suite" ]; then
+    exec_suite "$suite"
+    exit $?
+fi
 
 tmp_out=$(mktemp)
 trap 'rm -f "$tmp_out"' EXIT INT TERM
@@ -24,11 +73,10 @@ summary_lines=""
 
 run_suite() {
     suite_name=$1
-    shift
 
     suites_total=$((suites_total + 1))
     set +e
-    "$@" >"$tmp_out" 2>&1
+    exec_suite "$suite_name" >"$tmp_out" 2>&1
     rc=$?
     set -e
 
@@ -61,13 +109,9 @@ run_suite() {
 "
 }
 
-run_suite config     env RUNNER="$valgrind_cmd" sh tests/config/test_config.sh ${mode:+"$mode"} "$webserv"
-run_suite router     $valgrind_cmd "./${obj_dir}/test_router" ${mode:+"$mode"}
-run_suite upload     $valgrind_cmd "./${obj_dir}/test_upload" ${mode:+"$mode"}
-run_suite cgi        $valgrind_cmd --child-silent-after-fork=yes "./${obj_dir}/test_cgi" ${mode:+"$mode"}
-run_suite poller     $valgrind_cmd "./${obj_dir}/test_poller" ${mode:+"$mode"}
-run_suite connection $valgrind_cmd "./${obj_dir}/test_connection" ${mode:+"$mode"}
-run_suite server     python3 tests/server/test_server.py --valgrind ${mode:+"$mode"} "$webserv"
+for name in config router upload cgi poller connection server; do
+    run_suite "$name"
+done
 
 printf '[webserv summary]\n\n'
 printf '%s\n' "$summary_lines"

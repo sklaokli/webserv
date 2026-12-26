@@ -1,0 +1,59 @@
+server {
+    listen 18998;
+    root {{ROOT}};
+    index index.html;
+    client_max_body_size 1M;
+    location / { allow_methods GET; }
+    location /uploads {
+        allow_methods GET POST DELETE;
+        upload_enable on;
+        upload_store {{UPLOADS}};
+    }
+    location /eval-upload {
+        allow_methods GET POST DELETE;
+        upload_enable on;
+        upload_store {{EVAL_STORE}};
+    }
+    location /unlimited {
+        allow_methods POST DELETE;
+        client_max_body_size 0;
+        upload_enable on;
+        upload_store {{UPLOADS}};
+    }
+    location /put_test {
+        allow_methods GET PUT DELETE;
+        alias {{ALIAS_DIR}};
+    }
+    location /small {
+        allow_methods POST DELETE;
+        client_max_body_size 100;
+        upload_enable on;
+        upload_store {{UPLOADS}};
+    }
+    location /disabled {
+        allow_methods POST DELETE;
+        upload_enable off;
+        upload_store {{UPLOADS}};
+    }
+    location /missing-store {
+        allow_methods POST;
+        upload_enable on;
+        upload_store {{BASE}}/does-not-exist;
+    }
+    location /ro-store {
+        allow_methods POST DELETE;
+        upload_enable on;
+        upload_store {{RO_STORE}};
+    }
+    location /files { allow_methods GET DELETE; }
+    location /alias-del {
+        allow_methods GET DELETE;
+        alias {{ALIAS_DIR}};
+    }
+    location /cgi-bin {
+        allow_methods GET POST;
+        client_max_body_size 50;
+        cgi_ext .py /usr/bin/python3;
+    }
+    location /get-only { allow_methods GET; }
+}

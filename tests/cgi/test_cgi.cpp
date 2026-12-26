@@ -87,7 +87,7 @@ static void testGetAndHeaders() {
 	CgiHandler::Request request;
 	request.method = "GET";
 	request.queryString = "a=1&b=2";
-	request.scriptFilename = "tests/cgi/scripts/hello.py";
+	request.scriptFilename = "tests/cgi/fixtures/hello.py";
 	request.scriptName = "/cgi-bin/hello.py";
 	request.remoteAddr = "127.0.0.1";
 	request.serverName = "localhost";
@@ -117,7 +117,7 @@ static void testLargeBodyNoDeadlock() {
 	CgiHandler handler;
 	CgiHandler::Request request;
 	request.method = "POST";
-	request.scriptFilename = "tests/cgi/scripts/echo.py";
+	request.scriptFilename = "tests/cgi/fixtures/echo.py";
 	request.contentType = "application/octet-stream";
 	const std::size_t payloadSize = 1500000;
 	request.body.assign(payloadSize, 'Z');
@@ -141,7 +141,7 @@ static void testRelativePathChdir() {
 	CgiHandler handler;
 	CgiHandler::Request request;
 	request.method = "GET";
-	request.scriptFilename = "tests/cgi/scripts/relative.py";
+	request.scriptFilename = "tests/cgi/fixtures/relative.py";
 
 	bool timedOut = false;
 	checkBool(runCgi(handler, "/usr/bin/python3", request, 5, timedOut), true,
@@ -158,7 +158,7 @@ static void testShellInterpreter() {
 	CgiHandler::Request request;
 	request.method = "GET";
 	request.queryString = "42";
-	request.scriptFilename = "tests/cgi/scripts/hello.sh";
+	request.scriptFilename = "tests/cgi/fixtures/hello.sh";
 
 	bool timedOut = false;
 	checkBool(runCgi(handler, "/bin/sh", request, 5, timedOut), true,
@@ -174,7 +174,7 @@ static void testBadOutput() {
 	CgiHandler handler;
 	CgiHandler::Request request;
 	request.method = "GET";
-	request.scriptFilename = "tests/cgi/scripts/bad_output.py";
+	request.scriptFilename = "tests/cgi/fixtures/bad_output.py";
 	bool timedOut = false;
 	runCgi(handler, "/usr/bin/python3", request, 5, timedOut);
 	checkInt(handler.buildResponse().statusCode, 502, "status code");
@@ -186,7 +186,7 @@ static void testBadInterpreter() {
 	CgiHandler handler;
 	CgiHandler::Request request;
 	request.method = "GET";
-	request.scriptFilename = "tests/cgi/scripts/hello.py";
+	request.scriptFilename = "tests/cgi/fixtures/hello.py";
 	bool timedOut = false;
 	runCgi(handler, "/nonexistent/interpreter", request, 5, timedOut);
 	checkInt(handler.buildResponse().statusCode, 502, "status code");
@@ -200,7 +200,7 @@ static void testTimeoutAndNoZombie() {
 		CgiHandler handler;
 		CgiHandler::Request request;
 		request.method = "GET";
-		request.scriptFilename = "tests/cgi/scripts/infinite.py";
+		request.scriptFilename = "tests/cgi/fixtures/infinite.py";
 		handler.start("/usr/bin/python3", request);
 		childPid = handler.getPid();
 		const int epollFd = epoll_create(1);

@@ -1,0 +1,37 @@
+server {
+    listen 18999;
+    root {{ROOT}};
+    index index.html;
+    error_page 404 /custom404.html;
+    error_page 405 custom405.html;
+    location / {
+        allow_methods GET HEAD POST;
+        autoindex off;
+        cgi_ext .py /usr/bin/python3;
+    }
+    location /listing/ {
+        allow_methods GET HEAD;
+        autoindex on;
+    }
+    location /off/ { autoindex off; }
+    location /indexed/ { index home.html; }
+    location /restricted/ { allow_methods POST DELETE; }
+    location /move { return 301 /new-path; }
+    location /assets/ {
+        root {{ROOT}};
+        allow_methods GET HEAD;
+    }
+    location /alias/ {
+        alias {{ALIAS}};
+        allow_methods GET HEAD POST;
+        cgi_ext .bla /bin/true;
+    }
+    location /alias/deep/ { return 302 /deep-wins; }
+    location /cgidir/ {
+        index index.py;
+        allow_methods GET POST DELETE;
+        cgi_ext .py /usr/bin/python3;
+    }
+    location /bad-index/ { autoindex on; }
+    location /dir-index/ { autoindex on; }
+}
