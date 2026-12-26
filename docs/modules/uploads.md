@@ -25,7 +25,7 @@ Extends `Router` (`#8`) via `Router::route(method, target, contentType, body, se
 | :--- | :--- | :--- |
 | [MultipartParser.hpp](../../include/http/MultipartParser.hpp) | [MultipartParser.cpp](../../src/http/MultipartParser.cpp) | Zero-copy `UploadPart(filename, offset, length)`, `parseParameters()`, `validBoundary()`, `validFilename()`, `parse()` |
 | [FileMethodHandler.hpp](../../include/http/FileMethodHandler.hpp) | [FileMethodHandler.cpp](../../src/http/FileMethodHandler.cpp) | `handle()`, `client_max_body_size`, `upload()`, `putFile()`, `deleteFile()`, `writeFile()`/`writeAll()`, `UploadTransaction` |
-| [Router.hpp](../../include/http/Router.hpp) | [Router.cpp](../../src/http/Router.cpp) *(L245–250)* | Unified 5-argument `Router::route(...)` entry point delegating to `FileMethodHandler::handle()` |
+| [Router.hpp](../../include/http/Router.hpp) | [Router.cpp](../../src/http/Router.cpp) *(L229–233)* | Unified 5-argument `Router::route(...)` entry point delegating to `FileMethodHandler::handle()` |
 
 ```mermaid
 flowchart TD
@@ -71,8 +71,8 @@ sequenceDiagram
 
 ## 3. Key Design Decisions
 
-- **Body Limit Precedence ([FileMethodHandler.cpp:278-282](../../src/http/FileMethodHandler.cpp#L278-L282)):** Checks `loc->hasClientMaxBodySize()` before falling back to `server.getClientMaxBodySize()`, so `client_max_body_size 0;` on a `location` overrides a non-zero `server` limit as unlimited. Enforced before both `METHOD_HANDLER` and `CGI_HANDLER`.
-- **Zero-Copy Binary `MultipartParser` ([MultipartParser.cpp:168-251](../../src/http/MultipartParser.cpp#L168-L251)):**
+- **Body Limit Precedence ([FileMethodHandler.cpp:262-279](../../src/http/FileMethodHandler.cpp#L262-L279)):** Checks `loc->hasClientMaxBodySize()` before falling back to `server.getClientMaxBodySize()`, so `client_max_body_size 0;` on a `location` overrides a non-zero `server` limit as unlimited. Enforced before both `METHOD_HANDLER` and `CGI_HANDLER`.
+- **Zero-Copy Binary `MultipartParser` ([MultipartParser.cpp:155-238](../../src/http/MultipartParser.cpp#L155-L238)):**
   - Stores `(offset, length)` slices into `body` (binary-safe with embedded `\0`), caps at `128` parts, caps part header scan window to `16384 + 4` bytes, and advances failed delimiter scans by `+1` to handle overlapping boundaries (e.g. `--a--a--a`).
   - `validFilename()` requires `1–255` chars, rejects leading `.` (dotfiles such as `.env`, `.`, `..`), trailing `.`/space, path separators, control chars, and shell-unsafe characters (`403`).
   - Rejects duplicate part headers, `filename*`, non-identity `Content-Transfer-Encoding` (`base64` -> `415`), duplicate filenames in one request (`409`), and file-less bodies (`400`).
@@ -80,8 +80,8 @@ sequenceDiagram
   - `UploadTransaction(const FileHandle& directory)` explicitly binds directory fd lifetime and removes every file with `created == true` on any failure before commit.
   - `writeFile()` creates with `O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC`, verifies `S_ISREG`, and writes directly via `writeAll()` (`write(fd, ...)` in 16 KiB chunks — no redundant fd open).
   - Multi-file `201 Created` responses emit `Content-Type: text/plain; charset=utf-8` and `X-Content-Type-Options: nosniff`.
-- **`PUT` Create vs Overwrite ([FileMethodHandler.cpp:163-228](../../src/http/FileMethodHandler.cpp#L163-L228)):** Attempts atomic `O_CREAT | O_EXCL` first (`201 Created` + `Location` + rollback on write failure); on `EEXIST`, verifies the existing target via `openChild()` (`O_NOFOLLOW`) + `S_ISREG` before opening with `O_TRUNC | O_NOFOLLOW` (`200 OK`).
-- **`DELETE` Safety ([FileMethodHandler.cpp:230-270](../../src/http/FileMethodHandler.cpp#L230-L270)):** Uses `result.base` and `result.relativePath` resolved by `Router` (matching `GET`/`HEAD`), rejects trailing `/` on directories (`403`) or files (`404`), pins the parent directory, confirms `S_ISREG` + `writableDirectory()`, and calls `std::remove()` returning `204 No Content`.
+- **`PUT` Create vs Overwrite ([FileMethodHandler.cpp:166-224](../../src/http/FileMethodHandler.cpp#L166-L224)):** Attempts atomic `O_CREAT | O_EXCL` first (`201 Created` + `Location` + rollback on write failure); on `EEXIST`, verifies the existing target via `openChild()` (`O_NOFOLLOW`) + `S_ISREG` before opening with `O_TRUNC | O_NOFOLLOW` (`200 OK`).
+- **`DELETE` Safety ([FileMethodHandler.cpp:226-259](../../src/http/FileMethodHandler.cpp#L226-L259)):** Uses `result.base` and `result.relativePath` resolved by `Router` (matching `GET`/`HEAD`), rejects trailing `/` on directories (`403`) or files (`404`), pins the parent directory, confirms `S_ISREG` + `writableDirectory()`, and calls `std::remove()` returning `204 No Content`.
 
 ---
 

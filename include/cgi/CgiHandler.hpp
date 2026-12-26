@@ -85,14 +85,11 @@ private:
 	CgiHandler& operator=(const CgiHandler&);
 
 	static void closeFd(int& fd);
-	static void configureParentFd(int fd);
 	static void splitPath(const std::string& path, std::string& dir,
 	                      std::string& base);
 	static std::string toHeaderEnvKey(const std::string& name);
 	static std::vector<std::string>
 	buildEnvStrings(const Request& request, const std::string& scriptBase);
-	static std::string trimWhitespace(const std::string& value);
-	static std::string toLowerCase(const std::string& value);
 	static bool parseStatusHeader(const std::string& value, int& code,
 	                              std::string& reason);
 	static Response badGateway();

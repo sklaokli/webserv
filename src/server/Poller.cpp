@@ -38,40 +38,32 @@ void Poller::open() {
 	}
 }
 
-void Poller::add(int fd, uint32_t events) {
+void Poller::ctl(int op, const char* opName, int fd, uint32_t events) {
 	if (_epollFd < 0) {
-		throw std::runtime_error("Poller::add: epoll instance is closed");
+		throw std::runtime_error(std::string("Poller::") + opName +
+		                         ": epoll instance is closed");
 	}
 	if (fd < 0) {
-		throw std::runtime_error("Poller::add: invalid file descriptor");
+		throw std::runtime_error(std::string("Poller::") + opName +
+		                         ": invalid file descriptor");
 	}
 	struct epoll_event ev;
 	std::memset(&ev, 0, sizeof(ev));
 	ev.events = events;
 	ev.data.fd = fd;
-	if (::epoll_ctl(_epollFd, EPOLL_CTL_ADD, fd, &ev) < 0) {
-		throw std::runtime_error("Poller::add failed for fd " +
-		                         Utils::toString(fd) + ": " +
-		                         std::string(std::strerror(errno)));
+	if (::epoll_ctl(_epollFd, op, fd, &ev) < 0) {
+		throw std::runtime_error(std::string("Poller::") + opName +
+		                         " failed for fd " + Utils::toString(fd) +
+		                         ": " + std::string(std::strerror(errno)));
 	}
 }
 
+void Poller::add(int fd, uint32_t events) {
+	ctl(EPOLL_CTL_ADD, "add", fd, events);
+}
+
 void Poller::modify(int fd, uint32_t events) {
-	if (_epollFd < 0) {
-		throw std::runtime_error("Poller::modify: epoll instance is closed");
-	}
-	if (fd < 0) {
-		throw std::runtime_error("Poller::modify: invalid file descriptor");
-	}
-	struct epoll_event ev;
-	std::memset(&ev, 0, sizeof(ev));
-	ev.events = events;
-	ev.data.fd = fd;
-	if (::epoll_ctl(_epollFd, EPOLL_CTL_MOD, fd, &ev) < 0) {
-		throw std::runtime_error("Poller::modify failed for fd " +
-		                         Utils::toString(fd) + ": " +
-		                         std::string(std::strerror(errno)));
-	}
+	ctl(EPOLL_CTL_MOD, "modify", fd, events);
 }
 
 void Poller::remove(int fd) {

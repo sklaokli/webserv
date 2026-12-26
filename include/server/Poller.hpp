@@ -26,6 +26,8 @@ private:
 	Poller(const Poller&);
 	Poller& operator=(const Poller&);
 
+	void ctl(int op, const char* opName, int fd, uint32_t events);
+
 	int _epollFd;
 };
 
