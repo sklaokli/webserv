@@ -1,22 +1,24 @@
 #include "http/HttpResponse.hpp"
 #include <cctype>
+#include <cstddef>
 #include <sstream>
 #include <stdexcept>
 
 namespace {
-bool isContentLengthHeader(const std::string& name) {
-	static const std::string target = "content-length";
-	if (name.size() != target.size()) return false;
-	for (size_t i = 0; i < name.size(); ++i) {
-		if (std::tolower(static_cast<unsigned char>(name[i])) != target[i])
+bool headerNameEquals(const std::string& a, const std::string& b) {
+	if (a.size() != b.size()) return false;
+	for (std::size_t i = 0; i < a.size(); ++i) {
+		if (std::tolower(static_cast<unsigned char>(a[i])) !=
+		    std::tolower(static_cast<unsigned char>(b[i]))) {
 			return false;
+		}
 	}
 	return true;
 }
 
 bool validHeaderName(const std::string& name) {
 	if (name.empty()) return false;
-	for (size_t i = 0; i < name.size(); ++i) {
+	for (std::size_t i = 0; i < name.size(); ++i) {
 		unsigned char c = static_cast<unsigned char>(name[i]);
 		if (c <= 32 || c >= 127 || c == ':') return false;
 	}
@@ -24,15 +26,73 @@ bool validHeaderName(const std::string& name) {
 }
 
 bool validHeaderValue(const std::string& value) {
-	for (size_t i = 0; i < value.size(); ++i) {
+	for (std::size_t i = 0; i < value.size(); ++i) {
 		unsigned char c = static_cast<unsigned char>(value[i]);
 		if ((c < 32 && c != '\t') || c == 127) return false;
 	}
 	return true;
 }
-}
+} // namespace
 
 HttpResponse::HttpResponse(int code) : status(code) {}
+
+void HttpResponse::setHeader(const std::string& name,
+                             const std::string& value) {
+	bool replaced = false;
+	HeaderList updated;
+	updated.reserve(headers.size() + 1);
+	for (std::size_t i = 0; i < headers.size(); ++i) {
+		if (headerNameEquals(headers[i].first, name)) {
+			if (!replaced) {
+				updated.push_back(std::make_pair(name, value));
+				replaced = true;
+			}
+		} else {
+			updated.push_back(headers[i]);
+		}
+	}
+	if (!replaced) updated.push_back(std::make_pair(name, value));
+	headers.swap(updated);
+}
+
+void HttpResponse::addHeader(const std::string& name,
+                             const std::string& value) {
+	headers.push_back(std::make_pair(name, value));
+}
+
+void HttpResponse::removeHeader(const std::string& name) {
+	HeaderList updated;
+	updated.reserve(headers.size());
+	for (std::size_t i = 0; i < headers.size(); ++i) {
+		if (!headerNameEquals(headers[i].first, name))
+			updated.push_back(headers[i]);
+	}
+	headers.swap(updated);
+}
+
+bool HttpResponse::hasHeader(const std::string& name) const {
+	for (std::size_t i = 0; i < headers.size(); ++i) {
+		if (headerNameEquals(headers[i].first, name)) return true;
+	}
+	return false;
+}
+
+std::string HttpResponse::getHeader(const std::string& name) const {
+	for (std::size_t i = 0; i < headers.size(); ++i) {
+		if (headerNameEquals(headers[i].first, name)) return headers[i].second;
+	}
+	return "";
+}
+
+std::vector<std::string>
+HttpResponse::getHeaders(const std::string& name) const {
+	std::vector<std::string> values;
+	for (std::size_t i = 0; i < headers.size(); ++i) {
+		if (headerNameEquals(headers[i].first, name))
+			values.push_back(headers[i].second);
+	}
+	return values;
+}
 
 std::string HttpResponse::reason(int code) {
 	switch (code) {
@@ -98,13 +158,13 @@ std::string HttpResponse::reason(int code) {
 std::string HttpResponse::serialize(bool head) const {
 	std::ostringstream out;
 	out << "HTTP/1.1 " << status << " " << reason(status) << "\r\n";
-	for (std::map<std::string, std::string>::const_iterator it =
-	         headers.begin();
-	     it != headers.end(); ++it) {
-		if (!validHeaderName(it->first) || !validHeaderValue(it->second))
+	for (std::size_t i = 0; i < headers.size(); ++i) {
+		if (!validHeaderName(headers[i].first) ||
+		    !validHeaderValue(headers[i].second)) {
 			throw std::runtime_error("Invalid response header");
-		if (!isContentLengthHeader(it->first))
-			out << it->first << ": " << it->second << "\r\n";
+		}
+		if (!headerNameEquals(headers[i].first, "content-length"))
+			out << headers[i].first << ": " << headers[i].second << "\r\n";
 	}
 	const bool noBody =
 	    (status >= 100 && status < 200) || status == 204 || status == 304;

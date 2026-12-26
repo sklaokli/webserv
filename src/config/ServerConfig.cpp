@@ -110,7 +110,7 @@ const LocationConfig* ServerConfig::findLocation(const std::string& uri) const {
 		    (!normLoc.empty() && normUri.length() > normLoc.length() &&
 		     normUri[normLoc.length()] == '/' &&
 		     normUri.compare(0, normLoc.length(), normLoc) == 0);
-		if (matches && normLoc.length() >= longestMatchLen) {
+		if (matches && normLoc.length() > longestMatchLen) {
 			longestMatchLen = normLoc.length();
 			bestMatch = &(*it);
 		}

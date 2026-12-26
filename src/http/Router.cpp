@@ -4,13 +4,14 @@
 #include "http/MimeTypes.hpp"
 #include "http/PathResolver.hpp"
 #include "utils/Utils.hpp"
+#include <cstddef>
 
 RouteResult::RouteResult() : action(RESPONSE), location(NULL) {}
 
 namespace {
 std::string extension(const std::string& path) {
-	size_t slash = path.find_last_of('/');
-	size_t dot = path.find_last_of('.');
+	std::size_t slash = path.find_last_of('/');
+	std::size_t dot = path.find_last_of('.');
 	if (dot == std::string::npos || dot + 1 >= path.size() ||
 	    (slash != std::string::npos && dot <= slash + 1) ||
 	    (slash == std::string::npos && dot == 0)) {
@@ -19,11 +20,53 @@ std::string extension(const std::string& path) {
 	return path.substr(dot);
 }
 
+std::string stripLocationPrefix(const std::string& locPathRaw,
+                                const std::string& path) {
+	const std::string locPath = Utils::normalizePath(locPathRaw);
+	if (locPath == "/") return path;
+	if (path.size() >= locPath.size() &&
+	    path.compare(0, locPath.size(), locPath) == 0) {
+		std::string suffix = path.substr(locPath.size());
+		if (suffix.empty()) return "/";
+		return suffix;
+	}
+	return path;
+}
+
+bool matchCgiPath(const LocationConfig& loc, const std::string& fullPath,
+                  const std::string& relativePath, std::string& scriptPath,
+                  std::string& scriptRelative, std::string& pathInfo) {
+	if (loc.getCgiExt().empty()) return false;
+	std::size_t pos = 0;
+	while (pos < relativePath.size()) {
+		if (relativePath[pos] == '/') {
+			++pos;
+			continue;
+		}
+		std::size_t end = relativePath.find('/', pos);
+		if (end == std::string::npos) end = relativePath.size();
+		const std::string segment = relativePath.substr(pos, end - pos);
+		if (loc.hasCgi(extension(segment))) {
+			scriptRelative = relativePath.substr(0, end);
+			pathInfo = relativePath.substr(end);
+			if (pathInfo.size() <= fullPath.size()) {
+				scriptPath =
+				    fullPath.substr(0, fullPath.size() - pathInfo.size());
+			} else {
+				scriptPath = fullPath;
+			}
+			return true;
+		}
+		pos = end;
+	}
+	return false;
+}
+
 std::string allowHeader(const LocationConfig* loc) {
 	if (!loc || loc->getAllowedMethods().empty()) return "GET";
 	std::string out;
 	const std::vector<std::string>& methods = loc->getAllowedMethods();
-	for (size_t i = 0; i < methods.size(); ++i) {
+	for (std::size_t i = 0; i < methods.size(); ++i) {
 		if (i) out += ", ";
 		out += methods[i];
 	}
@@ -31,7 +74,7 @@ std::string allowHeader(const LocationConfig* loc) {
 }
 
 bool headerSafe(const std::string& value) {
-	for (size_t i = 0; i < value.size(); ++i) {
+	for (std::size_t i = 0; i < value.size(); ++i) {
 		if (static_cast<unsigned char>(value[i]) < 32 || value[i] == 127)
 			return false;
 	}
@@ -42,12 +85,12 @@ std::string joinRelative(const std::string& dir, const std::string& child) {
 	if (dir.empty() || dir[dir.size() - 1] == '/') return dir + child;
 	return dir + "/" + child;
 }
-}
+} // namespace
 
 HttpResponse Router::error(int status, const ServerConfig& server) {
 	HttpResponse response(status);
-	response.headers["Content-Type"] = "text/html; charset=utf-8";
-	response.headers["X-Content-Type-Options"] = "nosniff";
+	response.setHeader("Content-Type", "text/html; charset=utf-8");
+	response.setHeader("X-Content-Type-Options", "nosniff");
 	std::string page = server.getErrorPage(status);
 	if (!page.empty()) {
 		if (page[0] != '/') page = "/" + page;
@@ -61,7 +104,7 @@ HttpResponse Router::error(int status, const ServerConfig& server) {
 		                              info) == 200 &&
 		    S_ISREG(info.st_mode) &&
 		    PathResolver::readRegular(file.get(), response.body) == 200) {
-			response.headers["Content-Type"] = MimeTypes::lookup(normalized);
+			response.setHeader("Content-Type", MimeTypes::lookup(normalized));
 			return response;
 		}
 	}
@@ -91,7 +134,7 @@ RouteResult Router::route(const std::string& method, const std::string& target,
 	const LocationConfig* loc = result.location;
 	if ((loc && !loc->isMethodAllowed(method)) || (!loc && method != "GET")) {
 		result.response = error(405, server);
-		result.response.headers["Allow"] = allowHeader(loc);
+		result.response.setHeader("Allow", allowHeader(loc));
 		return result;
 	}
 	if (loc && loc->hasRedirect()) {
@@ -100,31 +143,35 @@ RouteResult Router::route(const std::string& method, const std::string& target,
 			return result;
 		}
 		result.response.status = loc->getRedirectCode();
-		result.response.headers["Location"] = loc->getRedirectUrl();
+		result.response.setHeader("Location", loc->getRedirectUrl());
 		return result;
 	}
-	if (loc && !loc->getAlias().empty()) {
+	if (loc && loc->getUploadEnable() && !loc->getUploadStore().empty()) {
+		result.base = loc->getUploadStore();
+		result.relativePath = stripLocationPrefix(loc->getPath(), result.path);
+	} else if (loc && !loc->getAlias().empty()) {
 		result.base = loc->getAlias();
-		const std::string locPath = Utils::normalizePath(loc->getPath());
-		if (locPath == "/") {
-			result.relativePath = result.path;
-		} else if (result.path.size() >= locPath.size() &&
-		           result.path.compare(0, locPath.size(), locPath) == 0) {
-			result.relativePath = result.path.substr(locPath.size());
-			if (result.relativePath.empty()) result.relativePath = "/";
-		} else {
-			result.relativePath = result.path;
-		}
+		result.relativePath = stripLocationPrefix(loc->getPath(), result.path);
 	} else {
 		result.base = (loc && !loc->getRoot().empty()) ? loc->getRoot()
 		                                               : server.getRoot();
 		result.relativePath = result.path;
 	}
-	// Never expose configured CGI source code as static content; route
-	// GET/HEAD/POST to CGI.
-	if (loc && loc->hasCgi(extension(result.path)) &&
-	    (method == "GET" || method == "HEAD" || method == "POST")) {
-		result.action = RouteResult::CGI_HANDLER;
+	// Never expose, overwrite, or delete configured CGI scripts as static
+	// files; route GET/HEAD/POST to CGI and reject other methods with 403.
+	std::string cgiPath;
+	std::string cgiRelative;
+	std::string cgiPathInfo;
+	if (loc && matchCgiPath(*loc, result.path, result.relativePath, cgiPath,
+	                        cgiRelative, cgiPathInfo)) {
+		if (method == "GET" || method == "HEAD" || method == "POST") {
+			result.path = cgiPath;
+			result.relativePath = cgiRelative;
+			result.pathInfo = cgiPathInfo;
+			result.action = RouteResult::CGI_HANDLER;
+		} else {
+			result.response = error(403, server);
+		}
 		return result;
 	}
 	if (method != "GET" && method != "HEAD") {
@@ -143,8 +190,9 @@ RouteResult Router::route(const std::string& method, const std::string& target,
 	if (S_ISDIR(info.st_mode)) {
 		if (result.path[result.path.size() - 1] != '/') {
 			result.response.status = 301;
-			result.response.headers["Location"] =
-			    PathResolver::encodePath(result.path) + "/" + result.query;
+			result.response.setHeader("Location",
+			                          PathResolver::encodePath(result.path) +
+			                              "/" + result.query);
 			return result;
 		}
 		std::string index = loc ? loc->getIndex() : "";
@@ -171,10 +219,10 @@ RouteResult Router::route(const std::string& method, const std::string& target,
 				status = AutoIndex::generate(file.get(), result.path,
 				                             result.response.body);
 				if (status == 200) {
-					result.response.headers["Content-Type"] =
-					    "text/html; charset=utf-8";
-					result.response.headers["X-Content-Type-Options"] =
-					    "nosniff";
+					result.response.setHeader("Content-Type",
+					                          "text/html; charset=utf-8");
+					result.response.setHeader("X-Content-Type-Options",
+					                          "nosniff");
 					return result;
 				}
 			}
@@ -190,8 +238,8 @@ RouteResult Router::route(const std::string& method, const std::string& target,
 		result.response = error(status, server);
 		return result;
 	}
-	result.response.headers["Content-Type"] = MimeTypes::lookup(contentPath);
-	result.response.headers["X-Content-Type-Options"] = "nosniff";
+	result.response.setHeader("Content-Type", MimeTypes::lookup(contentPath));
+	result.response.setHeader("X-Content-Type-Options", "nosniff");
 	return result;
 }
 

@@ -1,13 +1,15 @@
 #include "http/MultipartParser.hpp"
 #include <cctype>
+#include <cstddef>
 #include <set>
 
-UploadPart::UploadPart(const std::string& name, size_t start, size_t size)
+UploadPart::UploadPart(const std::string& name, std::size_t start,
+                       std::size_t size)
     : filename(name), offset(start), length(size) {}
 
 namespace {
 std::string lowerText(std::string value) {
-	for (size_t i = 0; i < value.size(); ++i) {
+	for (std::size_t i = 0; i < value.size(); ++i) {
 		value[i] = static_cast<char>(
 		    std::tolower(static_cast<unsigned char>(value[i])));
 	}
@@ -15,7 +17,7 @@ std::string lowerText(std::string value) {
 }
 
 std::string trimText(const std::string& value) {
-	size_t first = value.find_first_not_of(" \t");
+	std::size_t first = value.find_first_not_of(" \t");
 	if (first == std::string::npos) return "";
 	return value.substr(first, value.find_last_not_of(" \t") - first + 1);
 }
@@ -28,14 +30,14 @@ bool tokenByte(unsigned char c) {
 
 bool isToken(const std::string& value) {
 	if (value.empty()) return false;
-	for (size_t i = 0; i < value.size(); ++i) {
+	for (std::size_t i = 0; i < value.size(); ++i) {
 		if (!tokenByte(static_cast<unsigned char>(value[i]))) return false;
 	}
 	return true;
 }
 
-bool delimiterEnd(const std::string& body, size_t after, bool& final,
-                  size_t& next) {
+bool delimiterEnd(const std::string& body, std::size_t after, bool& final,
+                  std::size_t& next) {
 	final = (after + 2 <= body.size() && body.compare(after, 2, "--") == 0);
 	if (final) after += 2;
 	while (after < body.size() && (body[after] == ' ' || body[after] == '\t'))
@@ -53,17 +55,17 @@ bool delimiterEnd(const std::string& body, size_t after, bool& final,
 int parsePartHeaders(const std::string& block, std::string& filename,
                      bool& hasFile) {
 	std::map<std::string, std::string> headers;
-	size_t pos = 0;
+	std::size_t pos = 0;
 	while (pos < block.size()) {
-		size_t end = block.find("\r\n", pos);
+		std::size_t end = block.find("\r\n", pos);
 		if (end == std::string::npos) end = block.size();
 		std::string line = block.substr(pos, end - pos);
-		size_t colon = line.find(':');
+		std::size_t colon = line.find(':');
 		if (colon == std::string::npos || !isToken(line.substr(0, colon)))
 			return 400;
 		std::string key = lowerText(line.substr(0, colon));
 		std::string value = trimText(line.substr(colon + 1));
-		for (size_t i = 0; i < value.size(); ++i) {
+		for (std::size_t i = 0; i < value.size(); ++i) {
 			unsigned char c = static_cast<unsigned char>(value[i]);
 			if ((c < 32 && c != '\t') || c == 127) return 400;
 		}
@@ -87,18 +89,18 @@ int parsePartHeaders(const std::string& block, std::string& filename,
 	filename = hasFile ? params["filename"] : "";
 	return (hasFile && !MultipartParser::validFilename(filename)) ? 403 : 200;
 }
-}
+} // namespace
 
 int MultipartParser::parseParameters(
     const std::string& header, std::string& type,
     std::map<std::string, std::string>& parameters) {
 	parameters.clear();
 	if (header.size() > 8192) return 400;
-	for (size_t i = 0; i < header.size(); ++i) {
+	for (std::size_t i = 0; i < header.size(); ++i) {
 		unsigned char c = static_cast<unsigned char>(header[i]);
 		if ((c < 32 && c != '\t') || c == 127) return 400;
 	}
-	size_t pos = header.find(';');
+	std::size_t pos = header.find(';');
 	type = lowerText(trimText(header.substr(0, pos)));
 	if (type.empty()) return 400;
 	while (pos != std::string::npos && pos < header.size()) {
@@ -108,7 +110,7 @@ int MultipartParser::parseParameters(
 			++pos;
 		}
 		if (pos == header.size()) break;
-		size_t start = pos;
+		std::size_t start = pos;
 		while (pos < header.size() &&
 		       tokenByte(static_cast<unsigned char>(header[pos]))) {
 			++pos;
@@ -168,7 +170,7 @@ bool MultipartParser::validBoundary(const std::string& boundary) {
 	    boundary[boundary.size() - 1] == ' ') {
 		return false;
 	}
-	for (size_t i = 0; i < boundary.size(); ++i) {
+	for (std::size_t i = 0; i < boundary.size(); ++i) {
 		unsigned char c = static_cast<unsigned char>(boundary[i]);
 		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
 		      (c >= '0' && c <= '9') ||
@@ -180,15 +182,14 @@ bool MultipartParser::validBoundary(const std::string& boundary) {
 }
 
 bool MultipartParser::validFilename(const std::string& filename) {
-	if (filename.empty() || filename.size() > 255 || filename == "." ||
-	    filename == "..") {
+	if (filename.empty() || filename.size() > 255 || filename[0] == '.') {
 		return false;
 	}
 	if (filename[filename.size() - 1] == '.' ||
 	    filename[filename.size() - 1] == ' ') {
 		return false;
 	}
-	for (size_t i = 0; i < filename.size(); ++i) {
+	for (std::size_t i = 0; i < filename.size(); ++i) {
 		unsigned char c = static_cast<unsigned char>(filename[i]);
 		if (c < 32 || c == 127 ||
 		    std::string("/\\:\"<>|?*").find(c) != std::string::npos) {
@@ -203,9 +204,9 @@ int MultipartParser::parse(const std::string& body, const std::string& boundary,
 	files.clear();
 	if (!validBoundary(boundary)) return 400;
 	const std::string marker = "--" + boundary;
-	size_t pos = body.find(marker);
+	std::size_t pos = body.find(marker);
 	bool final = false;
-	size_t next = 0;
+	std::size_t next = 0;
 	while (pos != std::string::npos) {
 		if ((pos == 0 || (pos >= 2 && body.compare(pos - 2, 2, "\r\n") == 0)) &&
 		    delimiterEnd(body, pos + marker.size(), final, next)) {
@@ -215,21 +216,24 @@ int MultipartParser::parse(const std::string& body, const std::string& boundary,
 	}
 	if (pos == std::string::npos || final) return 400;
 	pos = next;
-	size_t partCount = 0;
+	std::size_t partCount = 0;
 	std::set<std::string> names;
 	while (true) {
 		if (++partCount > 128) return 400;
-		size_t headerEnd = body.find("\r\n\r\n", pos);
-		if (headerEnd == std::string::npos || headerEnd - pos > 16384)
-			return 400;
+		const std::size_t remaining = body.size() - pos;
+		const std::size_t window =
+		    remaining > 16384 + 4 ? 16384 + 4 : remaining;
+		const std::size_t relEnd = body.substr(pos, window).find("\r\n\r\n");
+		if (relEnd == std::string::npos || relEnd > 16384) return 400;
+		const std::size_t headerEnd = pos + relEnd;
 		std::string filename;
 		bool hasFile = false;
 		int status = parsePartHeaders(body.substr(pos, headerEnd - pos),
 		                              filename, hasFile);
 		if (status != 200) return status;
-		size_t dataStart = headerEnd + 4;
+		std::size_t dataStart = headerEnd + 4;
 		const std::string delimiter = "\r\n" + marker;
-		size_t dataEnd = body.find(delimiter, dataStart);
+		std::size_t dataEnd = body.find(delimiter, dataStart);
 		while (dataEnd != std::string::npos &&
 		       !delimiterEnd(body, dataEnd + delimiter.size(), final, next)) {
 			dataEnd = body.find(delimiter, dataEnd + 1);

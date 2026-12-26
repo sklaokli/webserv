@@ -84,14 +84,18 @@ contains() {
 expected_diagnostic() {
     case $1 in
         server_name_duplicate_across_servers.conf) printf '%s' "Duplicate server_name 'example.com'" ;;
+        server_name_case_duplicate.conf) printf '%s' "Duplicate server_name 'example.com'" ;;
         servers_unnamed_same_endpoint.conf) printf '%s' 'Duplicate unnamed server' ;;
         endpoint_conflict_listen_first.conf|endpoint_conflict_host_first.conf) printf '%s' 'Conflicting addresses' ;;
+        endpoint_wildcard_conflict.conf) printf '%s' 'Conflicting wildcard and specific host on port 8080' ;;
         location_root_alias_conflict.conf) printf '%s' 'root and alias are mutually exclusive' ;;
         cgi_ext_dot_only.conf) printf '%s' 'Empty CGI extension' ;;
         cgi_ext_duplicate.conf) printf '%s' "Duplicate CGI extension '.py'" ;;
         cgi_ext_empty_handler.conf) printf '%s' 'Empty CGI handler' ;;
         root_duplicate.conf) printf '%s' "Duplicate directive 'root'" ;;
         root_empty.conf) printf '%s' 'Empty root' ;;
+        index_with_slash.conf) printf '%s' "Invalid index filename 'sub/index.html'" ;;
+        location_dotdot_segment.conf) printf '%s' "Location path must not contain '.' or '..' segments" ;;
         location_duplicate_trailing_slash.conf) printf '%s' "Duplicate location path '/uploads'" ;;
         location_extra_arg.conf) printf '%s' "Expected '{', found '/b'" ;;
         location_missing_path.conf) printf '%s' 'Missing location path' ;;
@@ -102,10 +106,12 @@ expected_diagnostic() {
         file_empty.conf) printf '%s' 'Configuration file is empty' ;;
         upload_store_empty.conf|upload_store_missing.conf) printf '%s' 'Missing upload_store in location' ;;
         autoindex_invalid_value.conf) printf '%s' "Directive 'autoindex' must be 'on' or 'off'" ;;
+        error_page_duplicate_code.conf) printf '%s' "Duplicate error_page status code '404'" ;;
         error_page_empty_uri.conf) printf '%s' 'Empty error_page URI' ;;
         error_page_invalid_status.conf) printf '%s' "Invalid HTTP error code '700'" ;;
         host_invalid_ipv4.conf) printf '%s' "Invalid host '256.0.0.1'" ;;
         location_relative_path.conf) printf '%s' "Location path must start with '/'" ;;
+        allow_methods_duplicate.conf) printf '%s' "Duplicate HTTP method 'GET'" ;;
         allow_methods_unknown_method.conf) printf '%s' "Invalid HTTP method 'PATCH'" ;;
         listen_port_out_of_range.conf) printf '%s' "Invalid port '99999'" ;;
         listen_port_not_numeric.conf) printf '%s' "Invalid integer: 'abc'" ;;

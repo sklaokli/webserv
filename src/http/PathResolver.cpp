@@ -1,5 +1,6 @@
 #include "http/PathResolver.hpp"
 #include <cerrno>
+#include <cstddef>
 #include <fcntl.h>
 #include <sstream>
 #include <unistd.h>
@@ -60,17 +61,17 @@ int PathResolver::normalizeTarget(const std::string& target, std::string& path,
 	path.clear();
 	query.clear();
 	if (target.empty() || target[0] != '/') return 400;
-	for (size_t i = 0; i < target.size(); ++i) {
+	for (std::size_t i = 0; i < target.size(); ++i) {
 		if (unsafeByte(static_cast<unsigned char>(target[i])) ||
 		    target[i] == '#') {
 			return 400;
 		}
 	}
-	size_t mark = target.find('?');
+	std::size_t mark = target.find('?');
 	std::string raw = target.substr(0, mark);
 	if (mark != std::string::npos) query = target.substr(mark);
 	std::string decoded;
-	for (size_t i = 0; i < raw.size(); ++i) {
+	for (std::size_t i = 0; i < raw.size(); ++i) {
 		unsigned char c = static_cast<unsigned char>(raw[i]);
 		if (c == '%') {
 			if (i + 2 >= raw.size()) return 400;
@@ -100,7 +101,7 @@ int PathResolver::normalizeTarget(const std::string& target, std::string& path,
 	}
 	trailing = trailing || decoded[decoded.size() - 1] == '/';
 	path = "/";
-	for (size_t i = 0; i < parts.size(); ++i) {
+	for (std::size_t i = 0; i < parts.size(); ++i) {
 		if (i) path += "/";
 		path += parts[i];
 	}
@@ -111,7 +112,7 @@ int PathResolver::normalizeTarget(const std::string& target, std::string& path,
 std::string PathResolver::encodePath(const std::string& path) {
 	const char* hex = "0123456789ABCDEF";
 	std::string out;
-	for (size_t i = 0; i < path.size(); ++i) {
+	for (std::size_t i = 0; i < path.size(); ++i) {
 		unsigned char c = static_cast<unsigned char>(path[i]);
 		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
 		    (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' ||
@@ -128,7 +129,7 @@ std::string PathResolver::encodePath(const std::string& path) {
 
 std::string PathResolver::escapeHtml(const std::string& value) {
 	std::string out;
-	for (size_t i = 0; i < value.size(); ++i) {
+	for (std::size_t i = 0; i < value.size(); ++i) {
 		switch (value[i]) {
 			case '&':
 				out += "&amp;";
@@ -210,7 +211,7 @@ int PathResolver::readRegular(int fd, std::string& body) {
 	char buffer[16384];
 	ssize_t count;
 	while ((count = read(fd, buffer, sizeof(buffer))) > 0)
-		body.append(buffer, static_cast<size_t>(count));
+		body.append(buffer, static_cast<std::size_t>(count));
 	// The subject forbids errno-based decisions after read/write.
 	if (count < 0) {
 		body.clear();

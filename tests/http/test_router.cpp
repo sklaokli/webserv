@@ -30,9 +30,7 @@ using TestHarness::writeBytes;
 
 static std::string headerValue(const HttpResponse& res,
                                const std::string& key) {
-	std::map<std::string, std::string>::const_iterator it =
-	    res.headers.find(key);
-	return it == res.headers.end() ? "" : it->second;
+	return res.getHeader(key);
 }
 
 struct Fixture {
@@ -90,6 +88,7 @@ struct Fixture {
 		writeBytes(alias + "/index.html", "alias index");
 		writeBytes(alias + "/youpi.bla", "CGI BLA");
 		writeBytes(root + "/listing/a <&\"?#%.txt", "special file");
+		writeBytes(root + "/listing/.env", "SECRET=1");
 		writeBytes(root + "/listing/large.txt", std::string(2048, 'x'));
 		writeBytes(root + "/listing/sub/index.html", "subdirectory index");
 		writeBytes(secret, "OUTSIDE SECRET");
@@ -144,7 +143,7 @@ struct Fixture {
 		     << "    location /alias/deep/ { return 302 /deep-wins; }\n"
 		     << "    location /cgidir/ {\n"
 		     << "        index index.py;\n"
-		     << "        allow_methods GET POST;\n"
+		     << "        allow_methods GET POST DELETE;\n"
 		     << "        cgi_ext .py /usr/bin/python3;\n"
 		     << "    }\n"
 		     << "    location /bad-index/ { autoindex on; }\n"
@@ -230,6 +229,17 @@ static void testMethodsAndCgi(const ServerConfig& server) {
 	RouteResult cgiIdx = Router::route("GET", "/cgidir/", server);
 	checkInt(cgiIdx.action, RouteResult::CGI_HANDLER, "CGI index -> CGI");
 	checkStr(cgiIdx.relativePath, "/cgidir/index.py", "CGI index single slash");
+
+	RouteResult cgiPathInfo =
+	    Router::route("GET", "/cgidir/index.py/extra/info", server);
+	checkInt(cgiPathInfo.action, RouteResult::CGI_HANDLER,
+	         "CGI PATH_INFO -> CGI");
+	checkStr(cgiPathInfo.path, "/cgidir/index.py", "CGI PATH_INFO script path");
+	checkStr(cgiPathInfo.pathInfo, "/extra/info", "CGI PATH_INFO suffix");
+
+	RouteResult cgiDel = Router::route("DELETE", "/cgidir/index.py", server);
+	checkInt(cgiDel.action, RouteResult::RESPONSE, "DELETE CGI handled");
+	checkInt(cgiDel.response.status, 403, "DELETE CGI blocked 403");
 
 	RouteResult dotPy = Router::route("GET", "/.py", server);
 	checkInt(dotPy.action, RouteResult::RESPONSE, "dotfile /.py not CGI");
@@ -376,6 +386,7 @@ static void testAutoIndexAndResponse(const ServerConfig& server) {
 	checkContains(listing.response.body, " UTC", "UTC modified date");
 	checkContains(listing.response.body, "&lt;&amp;&quot;", "HTML escaped");
 	checkNotContains(listing.response.body, "/listing/link", "symlink omitted");
+	checkNotContains(listing.response.body, ".env", "dotfile hidden");
 
 	const std::string encodedSpecial = "/listing/a%20%3C%26%22%3F%23%25.txt";
 	checkContains(listing.response.body, "href=\"" + encodedSpecial + "\"",
@@ -391,16 +402,24 @@ static void testAutoIndexAndResponse(const ServerConfig& server) {
 	checkNotContains(wire204, "ignored", "204 omits body");
 
 	HttpResponse dupCl(200);
-	dupCl.headers["content-length"] = "999";
+	dupCl.setHeader("content-length", "999");
+	dupCl.setHeader("content-type", "text/plain");
+	dupCl.setHeader("Content-Type", "text/html");
+	dupCl.addHeader("Set-Cookie", "a=1");
+	dupCl.addHeader("Set-Cookie", "b=2");
 	dupCl.body = "hi";
 	std::string wireCl = dupCl.serialize();
 	checkNotContains(wireCl, "content-length", "dedups lowercase CL");
+	checkNotContains(wireCl, "content-type", "case-insensitive overwrite");
+	checkContains(wireCl, "Content-Type: text/html\r\n", "keeps latest CT");
+	checkContains(wireCl, "Set-Cookie: a=1\r\nSet-Cookie: b=2\r\n",
+	              "preserves multi Set-Cookie");
 	checkContains(wireCl, "Content-Length: 2\r\n", "emits exact CL");
 
 	bool threw = false;
 	try {
 		HttpResponse bad(200);
-		bad.headers["X-Test"] = "a\r\nEvil: 1";
+		bad.setHeader("X-Test", "a\r\nEvil: 1");
 		(void)bad.serialize();
 	} catch (const std::runtime_error&) {
 		threw = true;

@@ -217,11 +217,24 @@ ConfigParser::buildServers(const std::vector<Block>& blocks) {
 	}
 	typedef std::set<std::string> NameSet;
 	std::map<std::string, NameSet> namesByEndpoint;
+	std::map<int, std::set<std::string> > hostsByPort;
 	std::set<std::string> seenUnnamedEndpoints;
 	std::vector<ServerConfig> servers;
 	for (std::size_t i = 0; i < blocks.size(); ++i) {
 		const Block& block = blocks[i];
 		const ServerConfig server = buildServer(block);
+		const int port = server.getPort();
+		const std::string& host = server.getHost();
+		std::set<std::string>& portHosts = hostsByPort[port];
+		if ((host == "0.0.0.0" && !portHosts.empty() &&
+		     !portHosts.count("0.0.0.0")) ||
+		    (host != "0.0.0.0" && portHosts.count("0.0.0.0"))) {
+			throw configError(
+			    block.line, block.column,
+			    "Conflicting wildcard and specific host on port " +
+			        Utils::toString(port));
+		}
+		portHosts.insert(host);
 		const std::string endpoint = server.getEndpoint();
 		const std::vector<std::string>& names = server.getServerNames();
 		if (names.empty() && !seenUnnamedEndpoints.insert(endpoint).second) {
@@ -302,10 +315,7 @@ LocationConfig ConfigParser::buildLocation(const Block& block,
 		                  "Expected '{', found '" + extra.value + "'");
 	}
 	const Token& pathToken = block.args[0];
-	if (pathToken.value.empty() || pathToken.value[0] != '/') {
-		throw configError(pathToken.line, pathToken.column,
-		                  "Location path must start with '/'");
-	}
+	validateLocationPath(pathToken);
 	if (!block.children.empty()) {
 		const Block& child = block.children[0];
 		throw configError(child.line, child.column,
@@ -364,7 +374,7 @@ void ConfigParser::applyServerDirective(const Directive& directive,
 	} else if (directive.name == "root") {
 		server.setRoot(requireNonEmptyArg(directive, "root"));
 	} else if (directive.name == "index") {
-		server.setIndex(requireNonEmptyArg(directive, "index"));
+		server.setIndex(validateIndex(directive));
 	} else if (directive.name == "error_page") {
 		applyErrorPage(directive, server);
 	} else {
@@ -393,7 +403,7 @@ void ConfigParser::applyLocationDirective(
 			location.setAlias(directive.args[0]);
 		}
 	} else if (directive.name == "index") {
-		location.setIndex(requireNonEmptyArg(directive, "index"));
+		location.setIndex(validateIndex(directive));
 	} else if (directive.name == "autoindex") {
 		location.setAutoindex(parseOnOff(directive));
 	} else if (directive.name == "return") {
@@ -439,10 +449,11 @@ void ConfigParser::applyServerName(const Directive& directive,
 	for (std::vector<std::string>::const_iterator it = directive.args.begin();
 	     it != directive.args.end(); ++it) {
 		requireNonEmpty(*it, "server_name");
-		if (!seenNames.insert(*it).second) {
-			throw std::runtime_error("Duplicate server_name '" + *it + "'");
+		const std::string lowered = toLower(*it);
+		if (!seenNames.insert(lowered).second) {
+			throw std::runtime_error("Duplicate server_name '" + lowered + "'");
 		}
-		server.addServerName(*it);
+		server.addServerName(lowered);
 	}
 }
 
@@ -457,6 +468,10 @@ void ConfigParser::applyErrorPage(const Directive& directive,
 		if (!ServerConfig::isValidErrorCode(code)) {
 			throw std::runtime_error("Invalid HTTP error code '" + *it + "'");
 		}
+		if (server.getErrorPages().count(code)) {
+			throw std::runtime_error("Duplicate error_page status code '" +
+			                         *it + "'");
+		}
 		server.addErrorPage(code, uri);
 	}
 }
@@ -464,10 +479,14 @@ void ConfigParser::applyErrorPage(const Directive& directive,
 void ConfigParser::applyAllowMethods(const Directive& directive,
                                      LocationConfig& location) {
 	requireArgs(directive, 1, 0);
+	std::set<std::string> seenMethods;
 	for (std::vector<std::string>::const_iterator it = directive.args.begin();
 	     it != directive.args.end(); ++it) {
 		if (!isValidMethod(*it)) {
 			throw std::runtime_error("Invalid HTTP method '" + *it + "'");
+		}
+		if (!seenMethods.insert(*it).second) {
+			throw std::runtime_error("Duplicate HTTP method '" + *it + "'");
 		}
 		location.addAllowedMethod(*it);
 	}
@@ -583,6 +602,46 @@ std::string ConfigParser::normalizeHost(const std::string& host) {
 		start = dot + 1;
 	}
 	throw std::runtime_error("Invalid host '" + host + "'");
+}
+
+std::string ConfigParser::toLower(const std::string& value) {
+	std::string out = value;
+	for (std::size_t i = 0; i < out.size(); ++i) {
+		out[i] =
+		    static_cast<char>(std::tolower(static_cast<unsigned char>(out[i])));
+	}
+	return out;
+}
+
+void ConfigParser::validateLocationPath(const Token& pathToken) {
+	const std::string& path = pathToken.value;
+	if (path.empty() || path[0] != '/') {
+		throw configError(pathToken.line, pathToken.column,
+		                  "Location path must start with '/'");
+	}
+	std::size_t pos = 0;
+	while (pos < path.size()) {
+		const std::size_t slash = path.find('/', pos);
+		const std::string seg = (slash == std::string::npos)
+		                            ? path.substr(pos)
+		                            : path.substr(pos, slash - pos);
+		if (seg == "." || seg == "..") {
+			throw configError(
+			    pathToken.line, pathToken.column,
+			    "Location path must not contain '.' or '..' segments");
+		}
+		if (slash == std::string::npos) break;
+		pos = slash + 1;
+	}
+}
+
+std::string ConfigParser::validateIndex(const Directive& directive) {
+	const std::string value = requireNonEmptyArg(directive, "index");
+	if (value == "." || value == ".." || value.find('/') != std::string::npos ||
+	    value.find('\\') != std::string::npos) {
+		throw std::runtime_error("Invalid index filename '" + value + "'");
+	}
+	return value;
 }
 
 void ConfigParser::requireUnique(const std::string& name,

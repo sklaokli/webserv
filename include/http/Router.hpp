@@ -15,6 +15,7 @@ struct RouteResult {
 	std::string query;
 	std::string base;
 	std::string relativePath;
+	std::string pathInfo;
 
 	RouteResult();
 };

@@ -9,10 +9,10 @@
 // Offsets refer to the original body: binary file data is never decoded.
 struct UploadPart {
 	std::string filename;
-	size_t offset;
-	size_t length;
+	std::size_t offset;
+	std::size_t length;
 
-	UploadPart(const std::string& name, size_t start, size_t size);
+	UploadPart(const std::string& name, std::size_t start, std::size_t size);
 };
 
 class MultipartParser {
