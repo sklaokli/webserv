@@ -1,62 +1,62 @@
-# Testing Architecture & Guide
+# Testing Guide
 
-เอกสารนี้อธิบายโครงสร้างชุดทดสอบ (`tests/`), การแยก `tests/tests.mk`, การใช้ `TestHarness` ร่วมกัน, และแนวทางการเพิ่ม test suite ใหม่ในโปรเจกต์ `webserv`
+This guide documents the test layout, runner architecture, shared `TestHarness`, fixture strategy, and Valgrind verification for **webserv**.
 
 ---
 
-## 1. โครงสร้างโฟลเดอร์ `tests/`
+## Test Layout
 
-ทุกโมดูลใช้รูปแบบเดียวกันคือไฟล์รันเทส `test_*.{cpp,sh,py}` คู่กับโฟลเดอร์ `fixtures/` ของตัวเอง:
+Every module follows the same convention: `test_*.{cpp,sh,py}` alongside a local `fixtures/` directory.
 
 ```text
 tests/
-├── tests.mk                 # Target สำหรับ test-* (ถูก -include จาก root Makefile)
-├── run_tests.sh             # Single source of truth สำหรับคำสั่งรันและสรุปผลทุก suite
+├── tests.mk                 # test-* Make targets (loaded via -include in root Makefile)
+├── run_tests.sh             # Single source of truth for running and summarizing all suites
 ├── common/
-│   ├── TestHarness.hpp      # C++98 shared test harness (assertions, compact/details, fs helpers)
+│   ├── TestHarness.hpp      # Shared C++98 assertion, output-formatting & filesystem helpers
 │   └── TestHarness.cpp
 ├── config/
-│   ├── test_config.sh       # CLI integration tests (119 checks)
+│   ├── test_config.sh       # Config CLI & validation tests (119 checks)
 │   └── fixtures/            # valid/ (4), invalid/ (48)
 ├── http/
 │   ├── test_router.cpp      # Router, static files, AutoIndex, HttpResponse (81 checks)
 │   ├── test_upload.cpp      # POST/PUT/DELETE, MultipartParser, limits (70 checks)
 │   └── fixtures/            # router.conf.in, upload.conf.in, router/, upload/, requests/, www/
 ├── cgi/
-│   ├── test_cgi.cpp         # CgiHandler standalone + Server/epoll CgiSession (43 checks)
+│   ├── test_cgi.cpp         # Standalone CgiHandler + Server/epoll CgiSession (43 checks)
 │   └── fixtures/            # server.conf.in, hello.py, echo.py, infinite.py, hello.sh, ...
 └── server/
     ├── test_poller.cpp      # Poller epoll wrapper unit tests (17 checks)
     ├── test_connection.cpp  # ListenSocket & Connection unit tests (37 checks)
-    ├── test_server.py       # Live-server E2E + Valgrind + SIGINT/SIGTERM (11 checks)
+    ├── test_server.py       # Live-server E2E, signals & Valgrind fd/leak checks (11 checks)
     └── fixtures/            # connection.conf.in, server.conf.in, www/index.html
 ```
 
 ---
 
-## 2. วิธีรันเทส (Commands)
+## Commands
 
-| คำสั่ง | สิ่งที่รัน |
+| Command | What It Runs |
 | :--- | :--- |
-| `make test` | รันครบทั้ง 7 suites (รวม Valgrind ทุก suite + live-server `valgrind_clean_shutdown`) และพิมพ์ `[webserv summary]` |
-| `make test DETAILS=1` | รันครบทั้ง 7 suites พร้อมรายละเอียด `expected` / `actual` ของทุกเช็ก |
-| `make test-config` | รันเฉพาะ config suite (`119` checks) |
-| `make test-http` | รัน `test-router` (`81`) + `test-upload` (`70`) |
-| `make test-cgi` | รันเฉพาะ CGI suite (`43` checks) |
-| `make test-server` | รัน `test-poller` (`17`) + `test-connection` (`37`) + `test-server-e2e` (`10`) |
-| `make test-valgrind` | รัน `test_server.py --valgrind` (`11` checks รวม `--track-fds=yes`) |
-| `python3 tests/server/test_server.py --timeout ./webserv` | รันรวมเทส inactivity timeout 60 วินาที (ไม่รวมใน `make test` ปกติเพื่อความเร็ว) |
+| `make test` | All 7 suites under Valgrind (including live-server `--valgrind`) + summary report |
+| `make test DETAILS=1` | All 7 suites with per-check `expected` / `actual` lines |
+| `make test-config` | Config parser suite (`119` checks) |
+| `make test-http` | `test-router` (`81`) + `test-upload` (`70`) |
+| `make test-cgi` | CGI & `CgiSession` suite (`43` checks) |
+| `make test-server` | `test-poller` (`17`) + `test-connection` (`37`) + `test-server-e2e` (`10`) |
+| `make test-valgrind` | Live server E2E under `valgrind --track-fds=yes` (`11` checks) |
+| `python3 tests/server/test_server.py --timeout ./webserv` | Includes the 60-second idle-client timeout test (omitted from default `make test` for speed) |
 
-*(ทุกคำสั่ง `make test-*` รองรับ `DETAILS=1` เช่น `make test-router DETAILS=1` และ `DEBUG=1` เช่น `make -j re DEBUG=1 && make test DEBUG=1`)*
+All targets accept `DETAILS=1` and `DEBUG=1` (e.g. `make -j re DEBUG=1 && make test DEBUG=1`).
 
 ---
 
-## 3. รูปแบบผลลัพธ์มาตรฐาน (Unified Output Format)
+## Unified Output Format
 
-ทุก suite (`sh`, `C++`, `Python`) พิมพ์ผลในรูปแบบเดียวกัน:
+All suites (`sh`, C++, and Python) emit the same output structure:
 
-- **Compact mode (ค่าเริ่มต้น):** `<case_name>  <passed>/<total>  [OK|KO]` (ความกว้างคงที่ ไม่ห่อบรรทัด หากมีเช็กที่พังจะพิมพ์ `[KO] label (expected: ..., actual: ...)` ใต้เคสนั้นทันที)
-- **Details mode (`DETAILS=1`):** พิมพ์ทุกเช็กพร้อม `expected:` และ `actual:`
+- **Compact mode (default):** `<case_name>  <passed>/<total>  [OK|KO]` (fixed column width; failing checks print `[KO] label (expected: ..., actual: ...)` directly underneath).
+- **Details mode (`DETAILS=1`):** Prints every individual check with `expected:` and `actual:`.
 - **Summary report (`make test`):**
 
 ```text
@@ -75,19 +75,19 @@ Total: 378 OK, 0 KO (7/7 suites passed)
 
 ---
 
-## 4. หลักการออกแบบ Fixtures และ Valgrind
+## Fixture & Valgrind Design
 
-1. **ไม่แก้ไฟล์ที่ Git ติดตาม:** `test_router.cpp` และ `test_upload.cpp` ใช้ `TestHarness::copyTree()` คัดลอก static fixtures จาก `tests/http/fixtures/` ไปยัง `/tmp/webserv_*_<pid>` แล้วลบคืนอัตโนมัติใน destructor
-2. **Dynamic Config Templates (`.conf.in`):** ใช้ `TestHarness::renderTemplate()` แทนที่ placeholder เช่น `{{ROOT}}`, `{{PORT}}` เพื่อให้ใช้พอร์ตว่างแบบสุ่มและ path ชั่วคราวโดยไม่ชนกัน
-3. **OS-only Artifacts สร้างตอนรัน:** `symlink`, `mkfifo`, `chmod 000`/`0500`/`0600` สร้างใน `/tmp` เท่านั้นเพราะ Git ไม่สามารถเก็บ FIFO หรือ permission พิเศษเหล่านี้ได้
-4. **Valgrind Exit Code `42`:** `run_tests.sh` รันทุก suite ภายใต้ `valgrind --error-exitcode=42` และจับเคสที่เทสผ่านแต่มี leak แสดงเป็น `[KO] (valgrind)` พร้อมคืน exit code `1` ให้ CI ทันที
-5. **แยก Build กับ Tests ชัดเจน:** Root `Makefile` ใช้ `-include tests/tests.mk` ทำให้สามารถตัดโฟลเดอร์ `tests/` และ `docs/` ออกตอนส่ง Vogsphere ได้โดยไม่กระทบการคอมไพล์ `./webserv`
+1. **Read-only tracked fixtures:** `test_router.cpp` and `test_upload.cpp` copy static fixture trees from `tests/http/fixtures/` into `/tmp/webserv_*_<pid>` via `TestHarness::copyTree()` and clean up automatically in their destructors.
+2. **Dynamic config templates (`.conf.in`):** `TestHarness::renderTemplate()` substitutes placeholders such as `{{ROOT}}` and `{{PORT}}` so suites never collide on ports or hardcoded paths.
+3. **Runtime-only OS artifacts:** Symlinks, FIFOs (`mkfifo`), and restrictive modes (`0000`/`0500`/`0600`) are created inside `/tmp` at runtime because Git cannot store FIFOs or arbitrary permission bits.
+4. **Strict Valgrind gating:** `tests/run_tests.sh` runs every C++ and config binary under `valgrind --error-exitcode=42`. Any leak or memory error marks the suite `[KO] (valgrind)` and fails CI with exit code `1`.
+5. **Clean submission separation:** The root [Makefile](../Makefile) loads [tests/tests.mk](../tests/tests.mk) with `-include`, so removing `tests/` and `docs/` for 42 Vogsphere submission never breaks `make`.
 
 ---
 
-## 5. วิธีเพิ่ม Test Suite ใหม่ (เช่น `test_request.cpp` สำหรับ #5)
+## Adding a New Test Suite (e.g. `test_request.cpp` for `#5`)
 
-1. สร้างไฟล์เทส `tests/http/test_request.cpp` โดย include `"common/TestHarness.hpp"` และเก็บ fixture ไว้ใน `tests/http/fixtures/`
-2. เพิ่มไฟล์ใน `TEST_FMT_FILES`, เพิ่ม build target `$(OBJ_DIR)/test_request`, และเพิ่ม phony target `test-request` ใน [tests/tests.mk](../tests/tests.mk)
-3. เพิ่ม case `request)` ใน `exec_suite()` และเพิ่ม `request` ในลูป `for name in ...` ของ [tests/run_tests.sh](../tests/run_tests.sh)
-4. รัน `make format && make test DEBUG=1` เพื่อยืนยัน formatting และ Valgrind 0 leaks
+1. Create `tests/http/test_request.cpp` using [TestHarness.hpp](../tests/common/TestHarness.hpp) and place sample payloads under `tests/http/fixtures/`.
+2. Register the source in `TEST_FMT_FILES`, add its build rule and phony target in [tests/tests.mk](../tests/tests.mk).
+3. Add the suite to `exec_suite()` and the suite list in [tests/run_tests.sh](../tests/run_tests.sh).
+4. Verify with `make format && make -j re DEBUG=1 && make test DEBUG=1`.
