@@ -425,6 +425,7 @@ def main():
     args = sys.argv[1:]
     run_valgrind = False
     run_timeout = False
+    details = False
     webserv = "./webserv"
 
     for arg in args:
@@ -432,6 +433,10 @@ def main():
             run_valgrind = True
         elif arg == "--timeout":
             run_timeout = True
+        elif arg in ("--details", "--verbose"):
+            details = True
+        elif arg in ("--compact", "--named"):
+            details = False
         elif arg.startswith("-"):
             print(f"Unknown option: {arg}", file=sys.stderr)
             return 2
@@ -459,19 +464,33 @@ def main():
     if run_timeout:
         tests.append(("inactivity_timeout_60s", test_inactivity_timeout_60s))
 
+    name_width = max(len(name) for name, _ in tests)
     passed = 0
     failed = 0
-    print("[webserv server]")
+    print("[webserv server]\n")
     for name, fn in tests:
         try:
             fn(webserv)
-            print(f"  [OK] {name}")
             passed += 1
+            if details:
+                print(f"{name}\n  Checks")
+                print(f"    [OK] {'result':<21}  expected: pass")
+                print(f"{'':32}actual:   pass\n")
+            else:
+                print(f"{name:<{name_width}}  {'1/1':>5}  [OK]")
         except Exception as exc:
-            print(f"  [KO] {name}: {exc}")
             failed += 1
+            if details:
+                print(f"{name}\n  Checks")
+                print(f"    [KO] {'result':<21}  expected: pass")
+                print(f"{'':32}actual:   {exc}\n")
+            else:
+                print(f"{name:<{name_width}}  {'0/1':>5}  [KO]")
+                print(f"  [KO] {exc}")
 
-    print(f"\n{passed} OK, {failed} KO")
+    if not details:
+        print()
+    print(f"{passed} OK, {failed} KO")
     return 0 if failed == 0 else 1
 
 

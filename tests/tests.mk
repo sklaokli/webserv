@@ -16,41 +16,59 @@ $(OBJ_DIR)/tests/%.o: $(TEST_DIR)/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(TEST_CPPFLAGS) -MMD -MP $(CXXFLAGS) -c $< -o $@
 
-test: test-config test-http test-cgi test-server
+$(OBJ_DIR)/test_router: $(TEST_DIR)/http/test_router.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ)
+	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(TEST_OBJ) -o $@
+
+$(OBJ_DIR)/test_upload: $(TEST_DIR)/http/test_upload.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ)
+	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(TEST_OBJ) -o $@
+
+$(OBJ_DIR)/test_cgi: $(TEST_DIR)/cgi/test_cgi.cpp $(TEST_HARNESS_OBJ) $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o
+	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o -o $@
+
+$(OBJ_DIR)/test_poller: $(TEST_DIR)/server/test_poller.cpp $(TEST_HARNESS_OBJ) $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
+	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o -o $@
+
+$(OBJ_DIR)/test_connection: $(TEST_DIR)/server/test_connection.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ)
+	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $< $(TEST_HARNESS_OBJ) $(TEST_OBJ) -o $@
+
+test: $(NAME) $(OBJ_DIR)/test_router $(OBJ_DIR)/test_upload $(OBJ_DIR)/test_cgi $(OBJ_DIR)/test_poller $(OBJ_DIR)/test_connection
+	@VALGRIND="$(VALGRIND)" sh $(TEST_DIR)/run_tests.sh ./$(NAME) $(OBJ_DIR)
 
 test-config: $(NAME)
-	RUNNER="$(VALGRIND)" sh $(TEST_DIR)/config/test_config.sh ./$(NAME)
+	@RUNNER="$(VALGRIND)" sh $(TEST_DIR)/config/test_config.sh ./$(NAME)
+	@printf '\n'
 
 test-http: test-router test-upload
 
-test-router: $(TEST_DIR)/http/test_router.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ)
-	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $(TEST_DIR)/http/test_router.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ) -o $(OBJ_DIR)/test_router
-	$(VALGRIND) ./$(OBJ_DIR)/test_router
+test-router: $(OBJ_DIR)/test_router
+	@$(VALGRIND) ./$(OBJ_DIR)/test_router
+	@printf '\n'
 
-test-upload: $(TEST_DIR)/http/test_upload.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ)
-	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $(TEST_DIR)/http/test_upload.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ) -o $(OBJ_DIR)/test_upload
-	$(VALGRIND) ./$(OBJ_DIR)/test_upload
+test-upload: $(OBJ_DIR)/test_upload
+	@$(VALGRIND) ./$(OBJ_DIR)/test_upload
+	@printf '\n'
 
-test-cgi: $(TEST_DIR)/cgi/test_cgi.cpp $(TEST_HARNESS_OBJ) $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o
-	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $(TEST_DIR)/cgi/test_cgi.cpp $(TEST_HARNESS_OBJ) $(OBJ_DIR)/cgi/CgiHandler.o $(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_cgi
-	$(VALGRIND) --child-silent-after-fork=yes ./$(OBJ_DIR)/test_cgi
+test-cgi: $(OBJ_DIR)/test_cgi
+	@$(VALGRIND) --child-silent-after-fork=yes ./$(OBJ_DIR)/test_cgi
+	@printf '\n'
 
 test-server: test-poller test-connection test-server-e2e
 
-test-poller: $(TEST_DIR)/server/test_poller.cpp $(TEST_HARNESS_OBJ) $(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o
-	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $(TEST_DIR)/server/test_poller.cpp $(TEST_HARNESS_OBJ) \
-		$(OBJ_DIR)/server/Poller.o $(OBJ_DIR)/utils/Logger.o $(OBJ_DIR)/utils/Utils.o -o $(OBJ_DIR)/test_poller
-	$(VALGRIND) ./$(OBJ_DIR)/test_poller
+test-poller: $(OBJ_DIR)/test_poller
+	@$(VALGRIND) ./$(OBJ_DIR)/test_poller
+	@printf '\n'
 
-test-connection: $(TEST_DIR)/server/test_connection.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ)
-	$(CXX) $(TEST_CPPFLAGS) $(CXXFLAGS) $(TEST_DIR)/server/test_connection.cpp $(TEST_HARNESS_OBJ) $(TEST_OBJ) -o $(OBJ_DIR)/test_connection
-	$(VALGRIND) ./$(OBJ_DIR)/test_connection
+test-connection: $(OBJ_DIR)/test_connection
+	@$(VALGRIND) ./$(OBJ_DIR)/test_connection
+	@printf '\n'
 
 test-server-e2e: $(NAME)
-	python3 $(TEST_DIR)/server/test_server.py ./$(NAME)
+	@python3 $(TEST_DIR)/server/test_server.py ./$(NAME)
+	@printf '\n'
 
 test-server-valgrind: $(NAME)
-	python3 $(TEST_DIR)/server/test_server.py --valgrind ./$(NAME)
+	@python3 $(TEST_DIR)/server/test_server.py --valgrind ./$(NAME)
+	@printf '\n'
 
 test-valgrind: test-server-valgrind
 

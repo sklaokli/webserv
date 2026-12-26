@@ -112,6 +112,7 @@ All non-repeatable directives reject duplicates within the same block.
 │   └── utils/
 ├── tests/
 │   ├── tests.mk         # test targets (included by root Makefile)
+│   ├── run_tests.sh     # runs all suites and prints summary report
 │   ├── common/          # shared C++ TestHarness
 │   ├── cgi/             # test_cgi.cpp, scripts/
 │   ├── config/          # test_config.sh, valid/, invalid/
