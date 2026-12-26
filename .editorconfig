@@ -15,5 +15,9 @@ indent_size = 2
 indent_style = space
 indent_size = 4
 
-[tests/http/requests/*.http]
+[*.{py,conf}]
+indent_style = space
+indent_size = 4
+
+[*.http]
 end_of_line = crlf
