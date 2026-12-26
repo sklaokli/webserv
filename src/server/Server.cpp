@@ -9,6 +9,7 @@
 #include "utils/Utils.hpp"
 #include <csignal>
 #include <exception>
+#include <iostream>
 #include <stdexcept>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -111,6 +112,7 @@ void Server::run() {
 		pollOnce(EPOLL_TIMEOUT_MS);
 	}
 	if (g_signal == SIGINT) {
+		std::cout << '\n';
 		Logger::info("Received SIGINT, shutting down...");
 	} else if (g_signal == SIGTERM) {
 		Logger::info("Received SIGTERM, shutting down...");
