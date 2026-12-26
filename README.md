@@ -4,9 +4,9 @@
 
 ## Description
 
-`webserv` is a non-blocking HTTP server written in C++98 (without external libraries) for the 42 School curriculum. Its goal is to implement core HTTP server mechanics — listening on multiple `interface:port` endpoints through a single `poll()` loop, serving static websites and directory listings, handling `GET`, `POST`, and `DELETE` requests (including file uploads and chunked bodies), routing via an NGINX-inspired configuration file, and executing CGI scripts.
+`webserv` is a non-blocking HTTP server written in C++98 (without external libraries) for the 42 School curriculum. Its goal is to implement core HTTP server mechanics — listening on multiple `interface:port` endpoints through a single `epoll` loop, serving static websites and directory listings, handling `GET`, `POST`, and `DELETE` requests (including file uploads and chunked bodies), routing via an NGINX-inspired configuration file, and executing CGI scripts.
 
-> **Status:** Configuration (`107` checks) and HTTP routing, static files, autoindex, uploads, and `DELETE` (`72` router + `58` upload checks) are implemented and tested. HTTP request parsing, networking, and CGI integration are not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
+> **Status:** Configuration (`107` checks), HTTP routing/static files/autoindex/uploads/`DELETE` (`72` router + `58` upload checks), and the `epoll` server networking core (`Poller`, `ListenSocket`, `Connection`, `Server`) are implemented and tested. HTTP request parsing, wiring `Connection` to `Router`, and CGI integration are not wired up yet (`tests/http/test.sh` and `tests/network/test.sh` are skip stubs exiting `77`).
 
 ## Instructions
 
@@ -43,6 +43,10 @@ make test-config                             # run config tests (compact output)
 make test-http                               # run HTTP unit tests (router + upload)
 make test-router                             # run router, static file, and autoindex tests
 make test-upload                             # run upload and delete tests
+make test-poller                             # run epoll Poller unit tests
+make test-connection                         # run ListenSocket and Connection unit tests
+make test-server                             # run Server integration tests
+make test-valgrind                           # run Server integration tests under Valgrind
 sh tests/config/test.sh --details ./webserv  # run config tests with full output
 ```
 
@@ -94,16 +98,19 @@ All non-repeatable directives reject duplicates within the same block.
 ├── include/
 │   ├── config/          # Config, ConfigParser, ServerConfig, LocationConfig
 │   ├── http/            # Router, PathResolver, AutoIndex, MimeTypes, HttpResponse, FileMethodHandler, MultipartParser
+│   ├── server/          # Poller, ListenSocket, Connection, Server, IEventHandler, IRequestHandler
 │   └── utils/           # Logger, Utils
 ├── src/
 │   ├── main.cpp
 │   ├── config/
 │   ├── http/
+│   ├── server/
 │   └── utils/
 ├── tests/
 │   ├── config/          # test.sh, valid/, invalid/
 │   ├── http/            # router.cpp, upload.cpp, test.sh (stub), requests/, www/
-│   └── network/         # test.sh (stub)
+│   ├── network/         # test.sh (stub)
+│   └── server/          # test_poller.cpp, test_connection.cpp, test_server.py
 ├── .clang-format
 ├── .editorconfig
 ├── .github/
@@ -117,7 +124,7 @@ All non-repeatable directives reject duplicates within the same block.
 ## Conventions
 
 - **C++98:** compiled with `-Wall -Wextra -Werror -std=c++98 -pedantic`.
-- **Allowed functions (subject v24.1):** use `epoll_create(1)` instead of `epoll_create1`, `std::remove()` (`<cstdio>`) instead of `unlink()`, `getaddrinfo()` instead of `inet_addr()`/`inet_pton()`, and `signal()` instead of `sigaction()`.
+- **Allowed functions (subject v24.1):** use `epoll_create(1)` instead of `epoll_create1`, `std::remove()` (`<cstdio>`) instead of `unlink()`, `getaddrinfo()`/`ntohl()` instead of `inet_addr()`/`inet_pton()`/`inet_ntoa()`, `std::signal()` instead of `sigaction()`, and only `F_SETFL`/`O_NONBLOCK`/`FD_CLOEXEC` with `fcntl()`.
 - **Classes, namespaces & headers:** use `namespace` for stateless utility modules (`Utils`, `Logger`) and `class` for stateful types; keep `struct`/`class` definitions in headers only, no inline method bodies in headers (except templates), and `std::size_t` with `<cstddef>`.
 - **Formatting:** defined in `.clang-format` and `.editorconfig` (pinned to `clang-format==18.1.8` in `.venv/` and CI). `make setup` installs it locally into `.venv/` (gitignored, no `sudo`), or override the binary with `CLANG_FORMAT=... make format`.
 - **Hooks & commits:** enable `.githooks/` (`pre-commit` checks staged `.cpp`/`.hpp` files when `clang-format` is installed; `commit-msg` enforces Conventional Commits) once after cloning:
