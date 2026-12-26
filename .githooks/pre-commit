@@ -19,6 +19,14 @@ if ! command -v "$CLANG_FORMAT" >/dev/null 2>&1; then
   exit 0
 fi
 
+cf_ver=$("$CLANG_FORMAT" --version 2>/dev/null || true)
+case "$cf_ver" in
+  *18.1.8*) ;;
+  *)
+    printf '[WARN] Using %s (CI pins clang-format 18.1.8; run "make setup" to match CI).\n' "$cf_ver" >&2
+    ;;
+esac
+
 status=0
 while IFS= read -r file; do
   if ! "$CLANG_FORMAT" --dry-run --Werror "$file"; then

@@ -89,7 +89,6 @@ private:
 	static bool parseOnOff(const Directive&);
 	static std::size_t parseSize(const std::string&);
 	static std::string normalizeHost(const std::string&);
-	static std::string toLower(const std::string&);
 	static void validateLocationPath(const Token&);
 	static std::string validateIndex(const Directive&);
 	static void requireUnique(const std::string&, std::set<std::string>&);

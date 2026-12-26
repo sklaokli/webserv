@@ -449,7 +449,7 @@ void ConfigParser::applyServerName(const Directive& directive,
 	for (std::vector<std::string>::const_iterator it = directive.args.begin();
 	     it != directive.args.end(); ++it) {
 		requireNonEmpty(*it, "server_name");
-		const std::string lowered = toLower(*it);
+		const std::string lowered = Utils::toLower(*it);
 		if (!seenNames.insert(lowered).second) {
 			throw std::runtime_error("Duplicate server_name '" + lowered + "'");
 		}
@@ -602,15 +602,6 @@ std::string ConfigParser::normalizeHost(const std::string& host) {
 		start = dot + 1;
 	}
 	throw std::runtime_error("Invalid host '" + host + "'");
-}
-
-std::string ConfigParser::toLower(const std::string& value) {
-	std::string out = value;
-	for (std::size_t i = 0; i < out.size(); ++i) {
-		out[i] =
-		    static_cast<char>(std::tolower(static_cast<unsigned char>(out[i])));
-	}
-	return out;
 }
 
 void ConfigParser::validateLocationPath(const Token& pathToken) {

@@ -61,6 +61,8 @@ private:
 	void onStdoutReadable();
 	void onTimeout();
 	bool hasTimedOut(std::time_t now) const;
+	void registerPipe(int fd, bool isStdin, int& registeredSlot);
+	void detachPipe(int& registeredSlot);
 	void detachPipes();
 	void finish(bool timedOut);
 

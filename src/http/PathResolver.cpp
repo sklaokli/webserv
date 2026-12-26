@@ -1,4 +1,5 @@
 #include "http/PathResolver.hpp"
+#include "utils/Utils.hpp"
 #include <cerrno>
 #include <cstddef>
 #include <fcntl.h>
@@ -154,9 +155,7 @@ std::string PathResolver::escapeHtml(const std::string& value) {
 }
 
 std::string PathResolver::descriptorPath(int fd) {
-	std::ostringstream out;
-	out << "/proc/self/fd/" << fd;
-	return out.str();
+	return "/proc/self/fd/" + Utils::toString(fd);
 }
 
 int PathResolver::filesystemError(int error) {
