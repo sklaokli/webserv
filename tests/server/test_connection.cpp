@@ -254,6 +254,70 @@ static void testConnectionErrorsHalfCloseAndTimeout(Server& server) {
 	endCase();
 }
 
+namespace {
+class ThrowingHandler : public IEventHandler {
+public:
+	ThrowingHandler(int fd, bool* destroyed) : _fd(fd), _destroyed(destroyed) {}
+	virtual ~ThrowingHandler() {
+		if (_fd >= 0) {
+			::close(_fd);
+			_fd = -1;
+		}
+		if (_destroyed != NULL) *_destroyed = true;
+	}
+	virtual int getFd() const {
+		return _fd;
+	}
+	virtual uint32_t getDesiredEvents() const {
+		return EPOLLIN;
+	}
+	virtual bool handleEvent(uint32_t) {
+		throw std::runtime_error("simulated handler failure");
+	}
+	virtual bool isTimedOut(std::time_t, std::time_t) const {
+		return false;
+	}
+	virtual void onTimeout() {}
+
+private:
+	int _fd;
+	bool* _destroyed;
+};
+} // namespace
+
+static void testServerHandlerExceptionIsolation(Server& server, int port) {
+	beginCase("handler_exception_catch");
+	int sv[2];
+	makeSocketPair(sv);
+	bool destroyed = false;
+	server.registerHandler(new ThrowingHandler(sv[0], &destroyed));
+
+	const char* ping = "x";
+	checkInt(static_cast<int>(::send(sv[1], ping, 1, 0)), 1,
+	         "trigger throwing handler");
+	bool escaped = false;
+	try {
+		server.pollOnce(50);
+	} catch (...) {
+		escaped = true;
+	}
+	checkBool(escaped, false, "pollOnce catches handler exception");
+	checkBool(destroyed, true, "failing non-listener handler closed");
+	::close(sv[1]);
+
+	int clientFd = ::socket(AF_INET, SOCK_STREAM, 0);
+	struct sockaddr_in addr;
+	std::memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	addr.sin_port = htons(static_cast<uint16_t>(port));
+	checkInt(::connect(clientFd, reinterpret_cast<struct sockaddr*>(&addr),
+	                   sizeof(addr)),
+	         0, "listener stays alive after client error");
+	::close(clientFd);
+	endCase();
+}
+
 int main(int argc, char** argv) {
 	if (!TestHarness::parseArgs(argc, argv)) return 2;
 
@@ -270,6 +334,7 @@ int main(int argc, char** argv) {
 		testConnectionKeepAliveAndDynamicEpollout(server);
 		testConnectionPartialReadAndCloseAfter(server);
 		testConnectionErrorsHalfCloseAndTimeout(server);
+		testServerHandlerExceptionIsolation(server, port);
 
 		server.shutdown();
 	} catch (const std::exception& e) {

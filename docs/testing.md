@@ -16,18 +16,18 @@ tests/
 │   ├── TestHarness.hpp      # Shared C++98 assertion, output-formatting & filesystem helpers
 │   └── TestHarness.cpp
 ├── config/
-│   ├── test_config.sh       # Config CLI & validation tests (119 checks)
+│   ├── test_config.sh       # Config CLI & validation tests (121 checks)
 │   └── fixtures/            # valid/ (4), invalid/ (48)
 ├── http/
 │   ├── test_router.cpp      # Router, static files, AutoIndex, HttpResponse (81 checks)
 │   ├── test_upload.cpp      # POST/PUT/DELETE, MultipartParser, limits (70 checks)
 │   └── fixtures/            # router.conf.in, upload.conf.in, router/, upload/, requests/, www/
 ├── cgi/
-│   ├── test_cgi.cpp         # Standalone CgiHandler + Server/epoll CgiSession (43 checks)
-│   └── fixtures/            # server.conf.in, hello.py, echo.py, infinite.py, hello.sh, ...
+│   ├── test_cgi.cpp         # Standalone CgiHandler + Server/epoll CgiSession (48 checks)
+│   └── fixtures/            # server.conf.in, hello.py, echo.py, infinite.py, oversize.py, hello.sh, ...
 └── server/
     ├── test_poller.cpp      # Poller epoll wrapper unit tests (17 checks)
-    ├── test_connection.cpp  # ListenSocket & Connection unit tests (37 checks)
+    ├── test_connection.cpp  # ListenSocket & Connection unit tests (41 checks)
     ├── test_server.py       # Live-server E2E, signals & Valgrind fd/leak checks (11 checks)
     └── fixtures/            # connection.conf.in, server.conf.in, www/index.html
 ```
@@ -40,10 +40,10 @@ tests/
 | :--- | :--- |
 | `make test` | All 7 suites under Valgrind (including live-server `--valgrind`) + summary report |
 | `make test DETAILS=1` | All 7 suites with per-check `expected` / `actual` lines |
-| `make test-config` | Config parser suite (`119` checks) |
+| `make test-config` | Config parser suite (`121` checks) |
 | `make test-http` | `test-router` (`81`) + `test-upload` (`70`) |
-| `make test-cgi` | CGI & `CgiSession` suite (`43` checks) |
-| `make test-server` | `test-poller` (`17`) + `test-connection` (`37`) + `test-server-e2e` (`10`) |
+| `make test-cgi` | CGI & `CgiSession` suite (`48` checks) |
+| `make test-server` | `test-poller` (`17`) + `test-connection` (`41`) + `test-server-e2e` (`10`) |
 | `make test-valgrind` | Live server E2E under `valgrind --track-fds=yes` (`11` checks) |
 | `python3 tests/server/test_server.py --timeout ./webserv` | Includes the 60-second idle-client timeout test (omitted from default `make test` for speed) |
 
@@ -62,15 +62,15 @@ All suites (`sh`, C++, and Python) emit the same output structure:
 ```text
 [webserv summary]
 
-config       119 OK,  0 KO  [OK]
+config       121 OK,  0 KO  [OK]
 router        81 OK,  0 KO  [OK]
 upload        70 OK,  0 KO  [OK]
-cgi           43 OK,  0 KO  [OK]
+cgi           48 OK,  0 KO  [OK]
 poller        17 OK,  0 KO  [OK]
-connection    37 OK,  0 KO  [OK]
+connection    41 OK,  0 KO  [OK]
 server        11 OK,  0 KO  [OK]
 
-Total: 378 OK, 0 KO (7/7 suites passed)
+Total: 389 OK, 0 KO (7/7 suites passed)
 ```
 
 ---

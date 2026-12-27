@@ -14,7 +14,7 @@ class CgiHandler {
 public:
 	typedef std::pair<std::string, std::string> Header;
 	typedef std::vector<Header> HeaderList;
-	enum { DEFAULT_TIMEOUT_SEC = 5 };
+	enum { DEFAULT_TIMEOUT_SEC = 5, MAX_OUTPUT_SIZE = 16 * 1024 * 1024 };
 
 	struct Request {
 		std::string method;

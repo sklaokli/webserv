@@ -73,8 +73,8 @@ Entry point: [src/main.cpp](../src/main.cpp)
 ## Integration Notes & Known Backlog
 
 - **Pending (`#5`):** `Connection::processRequest()` ([src/server/Connection.cpp:144-156](../src/server/Connection.cpp#L144-L156)) currently responds with a stub `200 OK` placeholder until the HTTP/1.1 request parser wires `Router::route()`, `FileMethodHandler::handle()`, and `CgiSession`.
-- **Tracked in Issue `#53` (post-`#5` hardening):**
-  1. Per-fd `try/catch` in `Server::pollOnce()` and `Server::checkTimeouts()` so handler exceptions/OOM cannot terminate the server.
-  2. Cap CGI stdout buffer (`MAX_OUTPUT_SIZE`) in `CgiHandler::stepRead()`.
-  3. Eliminate PID-reaping race between `Server::reapZombies()` and `CgiHandler::_pid`.
-  4. Require `S_ISREG` in `Utils::readFile()` to reject FIFOs/device files as config paths.
+- **Tracked in Issue `#53` (remaining `#5`-coupled hardening):**
+  1. Preserve in-flight writes on keep-alive client half-close (`Connection`).
+  2. Read-buffer limits & write-backpressure in `Connection`.
+  3. Avoid extra copy in `Connection::queueResponse()` / optional chunked static streaming.
+  4. `ListenSocket::resolveVirtualHost()` helper once `#5` wires virtual-host lookup.

@@ -8,9 +8,19 @@
 #include <sys/stat.h>
 
 std::string Utils::readFile(const std::string& path) {
+	static const std::size_t MAX_FILE_SIZE = 1024 * 1024;
 	struct stat st;
-	if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
-		throw std::runtime_error("Path is a directory: " + path);
+	if (stat(path.c_str(), &st) == 0) {
+		if (S_ISDIR(st.st_mode)) {
+			throw std::runtime_error("Path is a directory: " + path);
+		}
+		if (!S_ISREG(st.st_mode)) {
+			throw std::runtime_error("Not a regular file: " + path);
+		}
+		if (st.st_size < 0 ||
+		    static_cast<std::size_t>(st.st_size) > MAX_FILE_SIZE) {
+			throw std::runtime_error("File too large: " + path);
+		}
 	}
 	std::ifstream file(path.c_str(), std::ios::binary);
 	if (!file.is_open()) {
