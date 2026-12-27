@@ -104,6 +104,7 @@ expected_diagnostic() {
         server_name_duplicate_in_block.conf) printf '%s' "Duplicate server_name 'a'" ;;
         file_comments_only.conf) printf '%s' 'No server blocks found' ;;
         file_empty.conf) printf '%s' 'Configuration file is empty' ;;
+        zero) printf '%s' 'Not a regular file' ;;
         upload_store_empty.conf|upload_store_missing.conf) printf '%s' 'Missing upload_store in location' ;;
         autoindex_invalid_value.conf) printf '%s' "Directive 'autoindex' must be 'on' or 'off'" ;;
         error_page_duplicate_code.conf) printf '%s' "Duplicate error_page status code '404'" ;;
@@ -273,6 +274,7 @@ printf '\n%s\n' '[invalid configs]'
 for file in "$fixtures"/invalid/*.conf; do
     run_fixture "$file" 1
 done
+run_fixture /dev/zero 1
 
 printf '\n%s OK, %s KO\n' "$passed" "$failed"
 test "$failed" -eq 0

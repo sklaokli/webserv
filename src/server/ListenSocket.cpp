@@ -122,7 +122,7 @@ bool ListenSocket::handleEvent(uint32_t events) {
 		if (clientFd >= 0) {
 			_server.onAccept(clientFd, clientIp, clientPort, this);
 		} else {
-			Logger::warning("ListenSocket: accept failed on " + _endpoint);
+			Logger::debug("ListenSocket: accept failed on " + _endpoint);
 		}
 	}
 	return true;

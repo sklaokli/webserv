@@ -3,7 +3,7 @@
 - **Issue:** `#7` (sub-issues `#26`–`#30`, merged via PR `#36` & `#49`, debug logs in PR `#52`)
 - **Owner:** `sklaokli`
 - **Depends On:** Module `#6` ([server.md](./server.md)), Module `#8` ([router.md](./router.md))
-- **Test Suite:** [tests/cgi/test_cgi.cpp](../../tests/cgi/test_cgi.cpp) (`43` checks, Valgrind clean)
+- **Test Suite:** [tests/cgi/test_cgi.cpp](../../tests/cgi/test_cgi.cpp) (`48` checks, Valgrind clean)
 
 ---
 
@@ -82,14 +82,14 @@ sequenceDiagram
 
 - **Single `epoll` Loop & No `errno` After I/O:** Reuses `Server`'s `Poller`; `stepWrite()`/`stepRead()` act strictly on `write()`/`read()` return values (`<= 0`).
 - **Allowed External Symbols:** `pipe`, `fork`, `dup2`, `chdir`, `execve`, `fcntl`, `read`, `write`, `close`, `waitpid`, `kill`.
-- **Hardening Backlog (Issue `#53`):** Adding a `MAX_OUTPUT_SIZE` cap on `_rawOutput` in `CgiHandler::stepRead()` and eliminating the PID-reaping race between `Server::reapZombies()` and `CgiHandler::_pid`.
+- **Bounded Output & Deterministic Reaping:** `CgiHandler::stepRead()` caps `_rawOutput` at `MAX_OUTPUT_SIZE` (`16 MiB`, returning `502 Bad Gateway` if exceeded), and `finishRead()` deterministically reaps/terminates its own child PID (`_pid` -> `-1`) while `Server::reapZombies()` only runs on `shutdown()` so active CGI PIDs are never stolen by `waitpid(-1, ...)`.
 
 ---
 
 ## 5. Testing
 
 ```sh
-make test-cgi             # 43 checks under Valgrind (GET/POST, 1.5 MB body, chdir, /bin/sh, 502/504, cancel, Server/epoll)
+make test-cgi             # 48 checks under Valgrind (GET/POST, 1.5 MB body, 16 MiB cap 502, chdir, /bin/sh, 502/504, cancel, Server/epoll)
 make test-cgi DETAILS=1   # Per-check expected / actual breakdown
 ```
 

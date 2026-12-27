@@ -3,7 +3,7 @@
 - **Issue:** `#6` (refined in PR `#43`, `#49`, and `#52`)
 - **Owner:** `pibasri` (`Kawaiiow`)
 - **Depends On:** Module `#2` ([config.md](./config.md))
-- **Test Suites:** [test_poller.cpp](../../tests/server/test_poller.cpp) (`17`), [test_connection.cpp](../../tests/server/test_connection.cpp) (`37`), [test_server.py](../../tests/server/test_server.py) (`11`) — `65` checks total, Valgrind clean
+- **Test Suites:** [test_poller.cpp](../../tests/server/test_poller.cpp) (`17`), [test_connection.cpp](../../tests/server/test_connection.cpp) (`41`), [test_server.py](../../tests/server/test_server.py) (`11`) — `69` checks total, Valgrind clean
 
 ---
 
@@ -127,14 +127,15 @@ sequenceDiagram
 - **Single `epoll` Instance:** `Poller` uses `epoll_create(1)` (not `epoll_create1`) + `fcntl(fd, F_SETFD, FD_CLOEXEC)`.
 - **No Forbidden Address/Signal APIs:** `ListenSocket` resolves hosts with `getaddrinfo()` and formats peer IPs using `ntohl()` (no `inet_ntoa`/`inet_addr`/`inet_pton`); `Server` uses `std::signal()` (no `sigaction`/`sigemptyset`).
 - **No `errno` After Socket I/O:** `Connection::handleRead()` and `Connection::handleWrite()` treat any `recv()`/`send()` result `<= 0` as close without reading `errno`.
-- **Hardening Backlog (Issue `#53`):** Per-fd `try/catch` in `Server::pollOnce()` and `Server::checkTimeouts()`, PID-reaping coordination with `CgiHandler`, and downgrading `ListenSocket` `accept()` failure logs from `warning` to `debug`.
+- **Per-fd Exception Isolation & Connection Cap:** `Server::pollOnce()` and `Server::checkTimeouts()` isolate per-fd exceptions via `try/catch` (closing failing non-listener handlers while keeping `ListenSocket` fds alive), reuse a pre-allocated `_events` vector across ticks, and cap active connections at `MAX_CONNECTIONS` (`512`) in `onAccept()` to prevent `EMFILE` fd exhaustion.
+- **Hardening Backlog (Issue `#53`):** Keep-alive half-close preservation, `Connection` read-buffer limits / write-backpressure, and `ListenSocket::resolveVirtualHost()` (deferred until `#5` wires `Connection`).
 
 ---
 
 ## 5. Testing
 
 ```sh
-make test-server                                       # poller (17) + connection (37) + e2e (10)
+make test-server                                       # poller (17) + connection (41) + e2e (10)
 make test-valgrind                                     # live server E2E under Valgrind --track-fds=yes (11)
 python3 tests/server/test_server.py --timeout ./webserv # includes 60s idle-client timeout test
 ```

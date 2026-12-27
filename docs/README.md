@@ -29,7 +29,7 @@ docs/
 | Document | Focus |
 | :--- | :--- |
 | [architecture.md](./architecture.md) | End-to-end request pipeline, ownership boundaries, C++98 rules, and 42 subject v24.1 constraints |
-| [testing.md](./testing.md) | Running all 7 suites (`378` checks), `tests/tests.mk`, `tests/run_tests.sh`, `TestHarness`, and Valgrind |
+| [testing.md](./testing.md) | Running all 7 suites (`389` checks), `tests/tests.mk`, `tests/run_tests.sh`, `TestHarness`, and Valgrind |
 | [evaluation.md](./evaluation.md) | Peer-evaluation walkthrough, key design justifications, and common defense questions |
 
 ---

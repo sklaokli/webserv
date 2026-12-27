@@ -3,6 +3,7 @@
 
 #include <ctime>
 #include <map>
+#include <set>
 #include <string>
 #include <sys/epoll.h>
 #include <vector>
@@ -35,6 +36,7 @@ protected:
 private:
 	enum {
 		MAX_EVENTS = 1024,
+		MAX_CONNECTIONS = 512,
 		EPOLL_TIMEOUT_MS = 1000,
 		CLIENT_TIMEOUT_SEC = 60
 	};
@@ -51,6 +53,8 @@ private:
 	const Config& _config;
 	std::map<int, IEventHandler*> _handlers;
 	std::map<int, uint32_t> _registeredEvents;
+	std::set<int> _listenerFds;
+	std::vector<struct epoll_event> _events;
 	std::vector<int> _pendingClose;
 	std::vector<IEventHandler*> _pendingDelete;
 	std::time_t _lastTimeoutCheck;

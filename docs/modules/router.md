@@ -69,7 +69,7 @@ flowchart TD
 
 - **Allowed External Symbols:** `open`, `close`, `read`, `stat`, `access`, `opendir`, `readdir`, `closedir`, `errno` — no `realpath`, `lstat`, `readlink`, `openat`, or `fstat`.
 - **No `errno` After `read()`:** `PathResolver::readRegular()` returns `500` on `read() < 0` without checking `errno`.
-- **Integration Note:** `CgiHandler::validateScript()` (`#7`) validates script targets via `PathResolver::openBeneath()` before `fork()`; catching `HttpResponse::serialize()` exceptions per-fd in `Server` is tracked in **Issue `#53`**.
+- **Integration Note:** `CgiHandler::validateScript()` (`#7`) validates script targets via `PathResolver::openBeneath()` before `fork()`, `HttpResponse::serialize()` pre-reserves its output buffer to avoid `std::ostringstream` double-copying, and `Server::pollOnce()` catches per-fd exceptions safely.
 
 ---
 

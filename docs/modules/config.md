@@ -2,7 +2,7 @@
 
 - **Issue:** `#2` (sub-issues `#18`–`#21`, refined in PR `#47`)
 - **Owner:** `sklaokli`
-- **Test Suite:** [tests/config/test_config.sh](../../tests/config/test_config.sh) (`119` checks, Valgrind clean)
+- **Test Suite:** [tests/config/test_config.sh](../../tests/config/test_config.sh) (`121` checks, Valgrind clean)
 
 ---
 
@@ -101,14 +101,14 @@ classDiagram
 
 - **Strict C++98:** Compiles cleanly under `-Wall -Wextra -Werror -std=c++98 -pedantic` with `std::size_t` (`<cstddef>`) and standard library only.
 - **NULL-Safe Timestamps:** `Logger::log()` checks both `std::localtime()` and `std::strftime()`, falling back to `0000-00-00 00:00:00`.
-- **Hardening Backlog (Issue `#53`):** `Utils::readFile()` currently rejects directories (`S_ISDIR`) and will be tightened to require `S_ISREG` (blocking FIFOs/devices) in `#53`.
+- **Regular-File & Size Guard:** `Utils::readFile()` rejects directories (`S_ISDIR`), non-regular files such as FIFOs/devices (`!S_ISREG`), and files larger than `1 MiB` before opening or reading.
 
 ---
 
 ## 5. Testing
 
 ```sh
-make test-config                    # 119 checks under Valgrind (valid + 48 invalid fixtures)
+make test-config                    # 121 checks under Valgrind (valid + 48 invalid fixtures + /dev/zero)
 make test-config DETAILS=1          # Per-fixture input and diagnostic output
 ./webserv -t -d conf/default.conf   # Validate and dump parsed configuration
 ```

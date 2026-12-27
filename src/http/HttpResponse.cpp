@@ -1,7 +1,7 @@
 #include "http/HttpResponse.hpp"
+#include "utils/Utils.hpp"
 #include <cctype>
 #include <cstddef>
-#include <sstream>
 #include <stdexcept>
 
 namespace {
@@ -156,20 +156,34 @@ std::string HttpResponse::reason(int code) {
 }
 
 std::string HttpResponse::serialize(bool head) const {
-	std::ostringstream out;
-	out << "HTTP/1.1 " << status << " " << reason(status) << "\r\n";
+	const bool noBody =
+	    (status >= 100 && status < 200) || status == 204 || status == 304;
+	std::string out;
+	out.reserve(128 + headers.size() * 48 +
+	            ((!head && !noBody) ? body.size() : 0));
+	out += "HTTP/1.1 ";
+	out += Utils::toString(status);
+	out += ' ';
+	out += reason(status);
+	out += "\r\n";
 	for (std::size_t i = 0; i < headers.size(); ++i) {
 		if (!validHeaderName(headers[i].first) ||
 		    !validHeaderValue(headers[i].second)) {
 			throw std::runtime_error("Invalid response header");
 		}
-		if (!headerNameEquals(headers[i].first, "content-length"))
-			out << headers[i].first << ": " << headers[i].second << "\r\n";
+		if (!headerNameEquals(headers[i].first, "content-length")) {
+			out += headers[i].first;
+			out += ": ";
+			out += headers[i].second;
+			out += "\r\n";
+		}
 	}
-	const bool noBody =
-	    (status >= 100 && status < 200) || status == 204 || status == 304;
-	if (!noBody) out << "Content-Length: " << body.size() << "\r\n";
-	out << "\r\n";
-	if (!head && !noBody) out << body;
-	return out.str();
+	if (!noBody) {
+		out += "Content-Length: ";
+		out += Utils::toString(body.size());
+		out += "\r\n";
+	}
+	out += "\r\n";
+	if (!head && !noBody) out += body;
+	return out;
 }

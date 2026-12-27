@@ -170,7 +170,13 @@ bool CgiHandler::stepRead() {
 		if (bytes < 0) _failed = true;
 		return false;
 	}
-	_rawOutput.append(buffer, static_cast<std::size_t>(bytes));
+	const std::size_t count = static_cast<std::size_t>(bytes);
+	if (_rawOutput.size() + count > MAX_OUTPUT_SIZE) {
+		_failed = true;
+		_rawOutput.clear();
+		return false;
+	}
+	_rawOutput.append(buffer, count);
 	return true;
 }
 
@@ -178,6 +184,9 @@ void CgiHandler::finishRead() {
 	closeFd(_stdinFd);
 	closeFd(_stdoutFd);
 	reap();
+	if (_pid > 0) {
+		terminate();
+	}
 	_finished = true;
 }
 

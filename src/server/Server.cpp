@@ -37,6 +37,8 @@ Server::Server(const Config& config)
     : _config(config)
     , _handlers()
     , _registeredEvents()
+    , _listenerFds()
+    , _events(MAX_EVENTS)
     , _pendingClose()
     , _pendingDelete()
     , _lastTimeoutCheck(std::time(NULL)) {
@@ -87,6 +89,7 @@ void Server::initSockets() {
 				delete listener;
 				throw;
 			}
+			_listenerFds.insert(listener->getFd());
 			listenersByEndpoint[endpoint] = listener;
 			orderedListeners.push_back(listener);
 		} else {
@@ -126,30 +129,43 @@ void Server::run() {
 
 void Server::pollOnce(int timeoutMs) {
 	Poller& poller = Poller::getInstance();
-	std::vector<struct epoll_event> events(MAX_EVENTS);
 
-	int ready = poller.wait(events, timeoutMs);
+	int ready = poller.wait(_events, timeoutMs);
 	if (g_signal != 0) {
 		return;
 	}
 	if (ready > 0) {
 		for (int i = 0; i < ready; ++i) {
-			int fd = events[i].data.fd;
+			int fd = _events[i].data.fd;
 			std::map<int, IEventHandler*>::iterator it = _handlers.find(fd);
 			if (it == _handlers.end()) {
 				continue;
 			}
-			const bool keepOpen = it->second->handleEvent(events[i].events);
-			if (!keepOpen) {
-				scheduleClose(fd);
-			} else {
-				syncEvents(fd);
+			try {
+				const bool keepOpen =
+				    it->second->handleEvent(_events[i].events);
+				if (!keepOpen) {
+					scheduleClose(fd);
+				} else {
+					syncEvents(fd);
+				}
+			} catch (const std::exception& e) {
+				Logger::error("Server: handler error on fd=" +
+				              Utils::toString(fd) + ": " + e.what());
+				if (_listenerFds.find(fd) == _listenerFds.end()) {
+					scheduleClose(fd);
+				}
+			} catch (...) {
+				Logger::error("Server: unknown handler error on fd=" +
+				              Utils::toString(fd));
+				if (_listenerFds.find(fd) == _listenerFds.end()) {
+					scheduleClose(fd);
+				}
 			}
 			flushPendingCloses();
 		}
 	}
 	checkTimeouts();
-	reapZombies();
 }
 
 void Server::shutdown() {
@@ -168,6 +184,7 @@ void Server::shutdown() {
 	}
 	_handlers.clear();
 	_registeredEvents.clear();
+	_listenerFds.clear();
 	poller.close();
 	reapZombies();
 }
@@ -191,12 +208,20 @@ void Server::detachHandler(int fd) {
 	IEventHandler* handler = it->second;
 	Poller::getInstance().remove(fd);
 	_registeredEvents.erase(fd);
+	_listenerFds.erase(fd);
 	_handlers.erase(it);
 	_pendingDelete.push_back(handler);
 }
 
 void Server::onAccept(int fd, const std::string& ip, int port,
                       const ListenSocket* listener) {
+	if (_handlers.size() >= _listenerFds.size() + MAX_CONNECTIONS) {
+		Logger::warning("Server::onAccept: max connections reached, closing "
+		                "fd=" +
+		                Utils::toString(fd));
+		::close(fd);
+		return;
+	}
 	IEventHandler* handler = NULL;
 	try {
 		handler = createConnection(fd, ip, port, listener);
@@ -205,12 +230,19 @@ void Server::onAccept(int fd, const std::string& ip, int port,
 		              std::string(e.what()));
 		::close(fd);
 		return;
+	} catch (...) {
+		Logger::error("Server::onAccept: createConnection failed (unknown)");
+		::close(fd);
+		return;
 	}
 	try {
 		registerHandler(handler);
 	} catch (const std::exception& e) {
 		Logger::error("Server::onAccept: registerHandler failed: " +
 		              std::string(e.what()));
+		delete handler;
+	} catch (...) {
+		Logger::error("Server::onAccept: registerHandler failed (unknown)");
 		delete handler;
 	}
 }
@@ -260,6 +292,7 @@ void Server::flushPendingCloses() {
 			IEventHandler* handler = it->second;
 			poller.remove(fd);
 			_registeredEvents.erase(fd);
+			_listenerFds.erase(fd);
 			_handlers.erase(it);
 			delete handler;
 		}
@@ -291,8 +324,17 @@ void Server::checkTimeouts() {
 		if (it == _handlers.end()) {
 			continue;
 		}
-		it->second->onTimeout();
-		if (_handlers.find(fd) != _handlers.end()) {
+		try {
+			it->second->onTimeout();
+		} catch (const std::exception& e) {
+			Logger::error("Server: timeout handler error on fd=" +
+			              Utils::toString(fd) + ": " + e.what());
+		} catch (...) {
+			Logger::error("Server: unknown timeout handler error on fd=" +
+			              Utils::toString(fd));
+		}
+		if (_handlers.find(fd) != _handlers.end() &&
+		    _listenerFds.find(fd) == _listenerFds.end()) {
 			Logger::info("Disconnecting idle client fd=" + Utils::toString(fd));
 			scheduleClose(fd);
 		}

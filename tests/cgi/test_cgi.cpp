@@ -362,7 +362,37 @@ static void testServerEpollCgiIo(Server& server, const ServerConfig& cfg) {
 		checkBool(listener.response.body.size() == payloadSize &&
 		              listener.response.body == request.body,
 		          true, "1.5MB POST echoed via Server epoll");
+		checkInt(static_cast<int>(session.getPid()), -1,
+		         "child pid reaped on completion");
 	}
+	endCase();
+}
+
+static void testServerEpollOversizeOutput(Server& server,
+                                          const ServerConfig& cfg) {
+	beginCase("server_epoll_oversize_502");
+	pid_t childPid = -1;
+	{
+		CaptureListener listener;
+		CgiSession session(server, cfg, &listener, 5);
+		CgiHandler::Request request;
+		request.method = "GET";
+		request.scriptFilename = "tests/cgi/fixtures/oversize.py";
+
+		session.start("/usr/bin/python3", request);
+		childPid = session.getPid();
+		const std::time_t deadline = std::time(NULL) + 5;
+		while (!listener.called && std::time(NULL) < deadline) {
+			server.pollOnce(50);
+		}
+		checkBool(listener.called, true, "oversize callback invoked");
+		checkInt(listener.response.status, 502, "oversize output returns 502");
+		checkInt(static_cast<int>(session.getPid()), -1,
+		         "oversize child reaped");
+	}
+	int status = 0;
+	checkInt(static_cast<int>(waitpid(childPid, &status, WNOHANG)), -1,
+	         "no zombie after oversize 502");
 	endCase();
 }
 
@@ -437,6 +467,7 @@ int main(int argc, char** argv) {
 		const Config config = Config::load(cfgPath);
 		Server server(config);
 		testServerEpollCgiIo(server, config.getServers()[0]);
+		testServerEpollOversizeOutput(server, config.getServers()[0]);
 		testServerEpollTimeoutAndCancel(server, config.getServers()[0]);
 		server.shutdown();
 	} catch (const std::exception& e) {
