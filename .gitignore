@@ -26,6 +26,8 @@ logs/
 # Temporary Uploads & Dynamic Server Content
 www/uploads/*
 !www/uploads/.gitkeep
+www/put_dir/*
+!www/put_dir/.gitkeep
 
 # Testing & Python Caches
 .venv/

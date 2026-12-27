@@ -74,29 +74,9 @@ void CgiSession::start(const std::string& interpreter,
 	    "CGI started (pid=" + Utils::toString(static_cast<int>(_cgi.getPid())) +
 	    ", script=" + request.scriptFilename + ")");
 
-	const int stdinFd = _cgi.getStdinFd();
-	const int stdoutFd = _cgi.getStdoutFd();
 	try {
-		if (stdinFd >= 0) {
-			PipeHandler* inHandler = new PipeHandler(*this, stdinFd, true);
-			try {
-				_server.registerHandler(inHandler);
-				_registeredStdinFd = stdinFd;
-			} catch (...) {
-				delete inHandler;
-				throw;
-			}
-		}
-		if (stdoutFd >= 0) {
-			PipeHandler* outHandler = new PipeHandler(*this, stdoutFd, false);
-			try {
-				_server.registerHandler(outHandler);
-				_registeredStdoutFd = stdoutFd;
-			} catch (...) {
-				delete outHandler;
-				throw;
-			}
-		}
+		registerPipe(_cgi.getStdinFd(), true, _registeredStdinFd);
+		registerPipe(_cgi.getStdoutFd(), false, _registeredStdoutFd);
 	} catch (...) {
 		detachPipes();
 		_cgi.terminate();
@@ -141,11 +121,7 @@ void CgiSession::onStdinWritable() {
 }
 
 void CgiSession::onStdinDone() {
-	if (_registeredStdinFd >= 0) {
-		const int fd = _registeredStdinFd;
-		_registeredStdinFd = -1;
-		_server.detachHandler(fd);
-	}
+	detachPipe(_registeredStdinFd);
 	_cgi.closeStdin();
 }
 
@@ -164,17 +140,29 @@ bool CgiSession::hasTimedOut(std::time_t now) const {
 	return !_completed && _cgi.hasTimedOut(now, _timeoutSec);
 }
 
+void CgiSession::registerPipe(int fd, bool isStdin, int& registeredSlot) {
+	if (fd < 0) return;
+	PipeHandler* handler = new PipeHandler(*this, fd, isStdin);
+	try {
+		_server.registerHandler(handler);
+		registeredSlot = fd;
+	} catch (...) {
+		delete handler;
+		throw;
+	}
+}
+
+void CgiSession::detachPipe(int& registeredSlot) {
+	if (registeredSlot >= 0) {
+		const int fd = registeredSlot;
+		registeredSlot = -1;
+		_server.detachHandler(fd);
+	}
+}
+
 void CgiSession::detachPipes() {
-	if (_registeredStdinFd >= 0) {
-		const int fd = _registeredStdinFd;
-		_registeredStdinFd = -1;
-		_server.detachHandler(fd);
-	}
-	if (_registeredStdoutFd >= 0) {
-		const int fd = _registeredStdoutFd;
-		_registeredStdoutFd = -1;
-		_server.detachHandler(fd);
-	}
+	detachPipe(_registeredStdinFd);
+	detachPipe(_registeredStdoutFd);
 }
 
 void CgiSession::finish(bool timedOut) {

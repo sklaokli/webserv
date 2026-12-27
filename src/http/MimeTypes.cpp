@@ -1,6 +1,5 @@
 #include "http/MimeTypes.hpp"
-#include <cctype>
-#include <cstddef>
+#include "utils/Utils.hpp"
 #include <map>
 
 namespace {
@@ -41,18 +40,9 @@ std::map<std::string, std::string> makeTypes() {
 
 std::string MimeTypes::lookup(const std::string& path) {
 	static const std::map<std::string, std::string> types = makeTypes();
-	std::size_t dot = path.find_last_of('.');
-	std::size_t slash = path.find_last_of('/');
-	if (dot == std::string::npos || dot + 1 >= path.size() ||
-	    (slash != std::string::npos && dot <= slash + 1) ||
-	    (slash == std::string::npos && dot == 0)) {
-		return "application/octet-stream";
-	}
-	std::string ext = path.substr(dot + 1);
-	for (std::size_t i = 0; i < ext.size(); ++i) {
-		ext[i] =
-		    static_cast<char>(std::tolower(static_cast<unsigned char>(ext[i])));
-	}
-	std::map<std::string, std::string>::const_iterator it = types.find(ext);
+	const std::string ext = Utils::fileExtension(path);
+	if (ext.empty()) return "application/octet-stream";
+	std::map<std::string, std::string>::const_iterator it =
+	    types.find(Utils::toLower(ext.substr(1)));
 	return it == types.end() ? "application/octet-stream" : it->second;
 }

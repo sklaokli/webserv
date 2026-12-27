@@ -31,5 +31,18 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y valgrind
       - name: Build (default)
         run: make -j re
+      - name: Audit 42 subject constraints
+        run: |
+          symbols=$(nm -u webserv | awk '{print $2}' | sed 's/@.*//' | grep -v '^_Z\|^__\|^_GLOBAL\|^_ITM\|^_Unwind' | sort -u)
+          printf 'External symbols:\n%s\n' "$symbols"
+          forbidden=$(printf '%s\n' "$symbols" | grep -E '^(sigaction|sigemptyset|sigaddset|sigprocmask|inet_ntoa|inet_addr|inet_pton|inet_ntop|epoll_create1|unlink|unlinkat|getpid|getppid|realpath|lstat|fstat|openat|readlink|tcgetattr|tcsetattr|isatty|popen|system|execv|execvp|execl|execlp|accept4|pipe2|dup3|sleep|usleep|nanosleep)$' || true)
+          if [ -n "$forbidden" ]; then
+            printf 'ERROR: Forbidden external symbols detected:\n%s\n' "$forbidden" >&2
+            exit 1
+          fi
+          if grep -rnE '\b(F_GETFL|F_GETFD)\b' include/ src/; then
+            printf 'ERROR: Forbidden fcntl flags detected\n' >&2
+            exit 1
+          fi
       - name: Build and test (debug)
         run: make -j re DEBUG=1 && make test DEBUG=1

@@ -9,17 +9,6 @@
 RouteResult::RouteResult() : action(RESPONSE), location(NULL) {}
 
 namespace {
-std::string extension(const std::string& path) {
-	std::size_t slash = path.find_last_of('/');
-	std::size_t dot = path.find_last_of('.');
-	if (dot == std::string::npos || dot + 1 >= path.size() ||
-	    (slash != std::string::npos && dot <= slash + 1) ||
-	    (slash == std::string::npos && dot == 0)) {
-		return "";
-	}
-	return path.substr(dot);
-}
-
 std::string stripLocationPrefix(const std::string& locPathRaw,
                                 const std::string& path) {
 	const std::string locPath = Utils::normalizePath(locPathRaw);
@@ -46,7 +35,7 @@ bool matchCgiPath(const LocationConfig& loc, const std::string& fullPath,
 		std::size_t end = relativePath.find('/', pos);
 		if (end == std::string::npos) end = relativePath.size();
 		const std::string segment = relativePath.substr(pos, end - pos);
-		if (loc.hasCgi(extension(segment))) {
+		if (loc.hasCgi(Utils::fileExtension(segment))) {
 			scriptRelative = relativePath.substr(0, end);
 			pathInfo = relativePath.substr(end);
 			if (pathInfo.size() <= fullPath.size()) {
@@ -64,13 +53,7 @@ bool matchCgiPath(const LocationConfig& loc, const std::string& fullPath,
 
 std::string allowHeader(const LocationConfig* loc) {
 	if (!loc || loc->getAllowedMethods().empty()) return "GET";
-	std::string out;
-	const std::vector<std::string>& methods = loc->getAllowedMethods();
-	for (std::size_t i = 0; i < methods.size(); ++i) {
-		if (i) out += ", ";
-		out += methods[i];
-	}
-	return out;
+	return Utils::join(loc->getAllowedMethods(), ", ");
 }
 
 bool headerSafe(const std::string& value) {
@@ -204,7 +187,7 @@ RouteResult Router::route(const std::string& method, const std::string& target,
 		    PathResolver::openChild(file.get(), index, indexFile, indexInfo);
 		if (status == 200 && S_ISREG(indexInfo.st_mode)) {
 			contentPath += index;
-			if (loc && loc->hasCgi(extension(contentPath))) {
+			if (loc && loc->hasCgi(Utils::fileExtension(contentPath))) {
 				result.relativePath = joinRelative(result.relativePath, index);
 				result.path = contentPath;
 				result.action = RouteResult::CGI_HANDLER;

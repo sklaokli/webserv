@@ -1,6 +1,7 @@
 #include "utils/Utils.hpp"
 #include <cctype>
 #include <cstddef>
+#include <fcntl.h>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -47,6 +48,32 @@ std::string Utils::join(const std::vector<std::string>& vec,
 	return res;
 }
 
+std::string Utils::toLower(const std::string& value) {
+	std::string out = value;
+	for (std::size_t i = 0; i < out.size(); ++i) {
+		out[i] =
+		    static_cast<char>(std::tolower(static_cast<unsigned char>(out[i])));
+	}
+	return out;
+}
+
+std::string Utils::trimWhitespace(const std::string& value) {
+	const std::size_t first = value.find_first_not_of(" \t");
+	if (first == std::string::npos) return "";
+	return value.substr(first, value.find_last_not_of(" \t") - first + 1);
+}
+
+std::string Utils::fileExtension(const std::string& path) {
+	const std::size_t slash = path.find_last_of('/');
+	const std::size_t dot = path.find_last_of('.');
+	if (dot == std::string::npos || dot + 1 >= path.size() ||
+	    (slash != std::string::npos && dot <= slash + 1) ||
+	    (slash == std::string::npos && dot == 0)) {
+		return "";
+	}
+	return path.substr(dot);
+}
+
 int Utils::toInt(const std::string& str) {
 	if (str.empty()) {
 		throw std::runtime_error("Empty integer string");
@@ -67,4 +94,10 @@ int Utils::toInt(const std::string& str) {
 		throw std::runtime_error("Invalid integer: '" + str + "'");
 	}
 	return value;
+}
+
+bool Utils::setNonBlockCloexec(int fd) {
+	if (::fcntl(fd, F_SETFL, O_NONBLOCK) < 0) return false;
+	if (::fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) return false;
+	return true;
 }

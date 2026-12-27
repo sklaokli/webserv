@@ -4,7 +4,6 @@
 #include "utils/Utils.hpp"
 #include <cctype>
 #include <cstdlib>
-#include <fcntl.h>
 #include <iostream>
 #include <signal.h>
 #include <sstream>
@@ -104,8 +103,15 @@ void CgiHandler::start(const std::string& interpreter, const Request& request) {
 
 	close(inPipe[0]);
 	close(outPipe[1]);
-	configureParentFd(inPipe[1]);
-	configureParentFd(outPipe[0]);
+	if (!Utils::setNonBlockCloexec(inPipe[1]) ||
+	    !Utils::setNonBlockCloexec(outPipe[0])) {
+		close(inPipe[1]);
+		close(outPipe[0]);
+		kill(pid, SIGKILL);
+		int status = 0;
+		waitpid(pid, &status, 0);
+		throw std::runtime_error("Failed to configure CGI pipe flags");
+	}
 
 	_pid = pid;
 	_stdoutFd = outPipe[0];
@@ -254,12 +260,12 @@ CgiHandler::Response CgiHandler::buildResponse() const {
 		if (colon == std::string::npos) {
 			return badGateway();
 		}
-		const std::string name = trimWhitespace(line.substr(0, colon));
-		const std::string value = trimWhitespace(line.substr(colon + 1));
+		const std::string name = Utils::trimWhitespace(line.substr(0, colon));
+		const std::string value = Utils::trimWhitespace(line.substr(colon + 1));
 		if (name.empty()) {
 			return badGateway();
 		}
-		if (toLowerCase(name) == "status") {
+		if (Utils::toLower(name) == "status") {
 			if (!parseStatusHeader(value, response.statusCode,
 			                       response.statusReason)) {
 				return badGateway();
@@ -277,11 +283,6 @@ void CgiHandler::closeFd(int& fd) {
 		close(fd);
 		fd = -1;
 	}
-}
-
-void CgiHandler::configureParentFd(int fd) {
-	fcntl(fd, F_SETFL, O_NONBLOCK);
-	fcntl(fd, F_SETFD, FD_CLOEXEC);
 }
 
 void CgiHandler::splitPath(const std::string& path, std::string& dir,
@@ -335,35 +336,12 @@ CgiHandler::buildEnvStrings(const Request& request,
 	env.push_back("CONTENT_TYPE=" + request.contentType);
 	env.push_back("CONTENT_LENGTH=" + Utils::toString(request.body.size()));
 	for (std::size_t i = 0; i < request.headers.size(); ++i) {
-		const std::string lower = toLowerCase(request.headers[i].first);
+		const std::string lower = Utils::toLower(request.headers[i].first);
 		if (lower == "content-type" || lower == "content-length") continue;
 		env.push_back(toHeaderEnvKey(request.headers[i].first) + "=" +
 		              request.headers[i].second);
 	}
 	return env;
-}
-
-std::string CgiHandler::trimWhitespace(const std::string& value) {
-	std::size_t start = 0;
-	while (start < value.size() &&
-	       (value[start] == ' ' || value[start] == '\t')) {
-		++start;
-	}
-	std::size_t end = value.size();
-	while (end > start && (value[end - 1] == ' ' || value[end - 1] == '\t')) {
-		--end;
-	}
-	return value.substr(start, end - start);
-}
-
-std::string CgiHandler::toLowerCase(const std::string& value) {
-	std::string result;
-	result.reserve(value.size());
-	for (std::size_t i = 0; i < value.size(); ++i) {
-		result += static_cast<char>(
-		    std::tolower(static_cast<unsigned char>(value[i])));
-	}
-	return result;
 }
 
 bool CgiHandler::parseStatusHeader(const std::string& value, int& code,
@@ -376,7 +354,7 @@ bool CgiHandler::parseStatusHeader(const std::string& value, int& code,
 	std::string rest;
 	std::getline(iss, rest);
 	code = parsed;
-	reason = trimWhitespace(rest);
+	reason = Utils::trimWhitespace(rest);
 	return true;
 }
 

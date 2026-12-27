@@ -28,7 +28,7 @@ Parses NGINX-style configuration files (`conf/default.conf`, `conf/eval.conf`) i
 | [ConfigParser.hpp](../../include/config/ConfigParser.hpp) | [ConfigParser.cpp](../../src/config/ConfigParser.cpp) | Tokenizer -> Recursive Block AST -> Semantic Validator & Inheritance Resolver |
 | [ServerConfig.hpp](../../include/config/ServerConfig.hpp) | [ServerConfig.cpp](../../src/config/ServerConfig.cpp) | Per-`server` settings, `getEndpoint()`, `findLocation(uri)` (longest segment-boundary prefix match) |
 | [LocationConfig.hpp](../../include/config/LocationConfig.hpp) | [LocationConfig.cpp](../../src/config/LocationConfig.cpp) | Per-`location` settings, `hasClientMaxBodySize()`, `isMethodAllowed()`, `hasRedirect()`, `hasCgi()` |
-| [Utils.hpp](../../include/utils/Utils.hpp) | [Utils.cpp](../../src/utils/Utils.cpp) | `readFile()`, `toString()`, `toInt()`, `normalizePath()`, `join()` |
+| [Utils.hpp](../../include/utils/Utils.hpp) | [Utils.cpp](../../src/utils/Utils.cpp) | `readFile()`, `toString()`, `toInt()`, `normalizePath()`, `join()`, `toLower()`, `trimWhitespace()`, `fileExtension()`, `setNonBlockCloexec()` |
 | [Logger.hpp](../../include/utils/Logger.hpp) | [Logger.cpp](../../src/utils/Logger.cpp) | `DEBUG`/`INFO`/`WARN`/`ERROR` logging with `std::localtime()` NULL guard |
 
 ```mermaid

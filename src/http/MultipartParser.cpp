@@ -1,5 +1,5 @@
 #include "http/MultipartParser.hpp"
-#include <cctype>
+#include "utils/Utils.hpp"
 #include <cstddef>
 #include <set>
 
@@ -8,20 +8,6 @@ UploadPart::UploadPart(const std::string& name, std::size_t start,
     : filename(name), offset(start), length(size) {}
 
 namespace {
-std::string lowerText(std::string value) {
-	for (std::size_t i = 0; i < value.size(); ++i) {
-		value[i] = static_cast<char>(
-		    std::tolower(static_cast<unsigned char>(value[i])));
-	}
-	return value;
-}
-
-std::string trimText(const std::string& value) {
-	std::size_t first = value.find_first_not_of(" \t");
-	if (first == std::string::npos) return "";
-	return value.substr(first, value.find_last_not_of(" \t") - first + 1);
-}
-
 bool tokenByte(unsigned char c) {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
 	       (c >= '0' && c <= '9') ||
@@ -63,8 +49,8 @@ int parsePartHeaders(const std::string& block, std::string& filename,
 		std::size_t colon = line.find(':');
 		if (colon == std::string::npos || !isToken(line.substr(0, colon)))
 			return 400;
-		std::string key = lowerText(line.substr(0, colon));
-		std::string value = trimText(line.substr(colon + 1));
+		std::string key = Utils::toLower(line.substr(0, colon));
+		std::string value = Utils::trimWhitespace(line.substr(colon + 1));
 		for (std::size_t i = 0; i < value.size(); ++i) {
 			unsigned char c = static_cast<unsigned char>(value[i]);
 			if ((c < 32 && c != '\t') || c == 127) return 400;
@@ -74,7 +60,8 @@ int parsePartHeaders(const std::string& block, std::string& filename,
 	}
 	if (!headers.count("content-disposition")) return 400;
 	if (headers.count("content-transfer-encoding")) {
-		const std::string cte = lowerText(headers["content-transfer-encoding"]);
+		const std::string cte =
+		    Utils::toLower(headers["content-transfer-encoding"]);
 		if (cte != "binary" && cte != "8bit" && cte != "7bit") return 415;
 	}
 	std::string disposition;
@@ -101,7 +88,7 @@ int MultipartParser::parseParameters(
 		if ((c < 32 && c != '\t') || c == 127) return 400;
 	}
 	std::size_t pos = header.find(';');
-	type = lowerText(trimText(header.substr(0, pos)));
+	type = Utils::toLower(Utils::trimWhitespace(header.substr(0, pos)));
 	if (type.empty()) return 400;
 	while (pos != std::string::npos && pos < header.size()) {
 		++pos;
@@ -115,7 +102,7 @@ int MultipartParser::parseParameters(
 		       tokenByte(static_cast<unsigned char>(header[pos]))) {
 			++pos;
 		}
-		std::string key = lowerText(header.substr(start, pos - start));
+		std::string key = Utils::toLower(header.substr(start, pos - start));
 		if (key.empty()) return 400;
 		while (pos < header.size() &&
 		       (header[pos] == ' ' || header[pos] == '\t')) {

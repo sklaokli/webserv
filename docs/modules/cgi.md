@@ -82,7 +82,7 @@ sequenceDiagram
 
 - **Single `epoll` Loop & No `errno` After I/O:** Reuses `Server`'s `Poller`; `stepWrite()`/`stepRead()` act strictly on `write()`/`read()` return values (`<= 0`).
 - **Allowed External Symbols:** `pipe`, `fork`, `dup2`, `chdir`, `execve`, `fcntl`, `read`, `write`, `close`, `waitpid`, `kill`.
-- **Hardening Backlog (Issue `#53`):** Adding a `MAX_OUTPUT_SIZE` cap on `_rawOutput` in `CgiHandler::stepRead()`, eliminating the PID-reaping race between `Server::reapZombies()` and `CgiHandler::_pid`, and checking `fcntl()` return values in `configureParentFd()`.
+- **Hardening Backlog (Issue `#53`):** Adding a `MAX_OUTPUT_SIZE` cap on `_rawOutput` in `CgiHandler::stepRead()` and eliminating the PID-reaping race between `Server::reapZombies()` and `CgiHandler::_pid`.
 
 ---
 

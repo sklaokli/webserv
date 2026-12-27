@@ -17,16 +17,15 @@ RouteResult failure(RouteResult result, int status,
 	return result;
 }
 
-std::string locationSuffix(const LocationConfig& loc, const std::string& path) {
-	const std::string locPath = Utils::normalizePath(loc.getPath());
-	if (locPath == "/") return path;
-	if (path.size() >= locPath.size() &&
-	    path.compare(0, locPath.size(), locPath) == 0) {
-		std::string suffix = path.substr(locPath.size());
-		if (suffix.empty()) return "/";
-		return suffix;
-	}
-	return path;
+int openTargetParent(const std::string& base, const std::string& relative,
+                     FileHandle& directory, struct stat& parentInfo,
+                     std::string& name) {
+	const std::size_t slash = relative.find_last_of('/');
+	const std::string parent =
+	    (slash == std::string::npos) ? "" : relative.substr(0, slash);
+	name = (slash == std::string::npos) ? relative : relative.substr(slash + 1);
+	if (!MultipartParser::validFilename(name)) return 403;
+	return PathResolver::openBeneath(base, parent, directory, parentInfo);
 }
 
 std::string uploadUrl(const LocationConfig& loc, const std::string& filename) {
@@ -123,7 +122,7 @@ RouteResult upload(RouteResult result, const std::string& contentType,
 		if (!parameters.count("boundary")) return failure(result, 400, server);
 		status = MultipartParser::parse(body, parameters["boundary"], parts);
 	} else if (media == "application/octet-stream") {
-		std::string suffix = locationSuffix(*loc, result.path);
+		std::string suffix = result.relativePath;
 		if (!suffix.empty() && suffix[0] == '/') suffix.erase(0, 1);
 		// Flat storage: raw URL must name a direct child of the upload
 		// location.
@@ -171,16 +170,10 @@ RouteResult putFile(RouteResult result, const std::string& body,
 	if (relative.empty() || relative[relative.size() - 1] == '/') {
 		return failure(result, 403, server);
 	}
-	std::size_t slash = relative.find_last_of('/');
-	std::string parent =
-	    (slash == std::string::npos) ? "" : relative.substr(0, slash);
-	std::string name =
-	    (slash == std::string::npos) ? relative : relative.substr(slash + 1);
-	if (!MultipartParser::validFilename(name))
-		return failure(result, 403, server);
 	FileHandle directory;
 	struct stat parentInfo;
-	int status = PathResolver::openBeneath(base, parent, directory, parentInfo);
+	std::string name;
+	int status = openTargetParent(base, relative, directory, parentInfo, name);
 	if (status != 200) return failure(result, status, server);
 	status = writableDirectory(directory.get(), parentInfo);
 	if (status != 200) return failure(result, status, server);
@@ -240,16 +233,10 @@ RouteResult deleteFile(RouteResult result, const ServerConfig& server) {
 		if (status == 200) status = S_ISDIR(info.st_mode) ? 403 : 404;
 		return failure(result, status, server);
 	}
-	std::size_t slash = relative.find_last_of('/');
-	std::string parent =
-	    (slash == std::string::npos) ? "" : relative.substr(0, slash);
-	std::string name =
-	    (slash == std::string::npos) ? relative : relative.substr(slash + 1);
-	if (!MultipartParser::validFilename(name))
-		return failure(result, 403, server);
 	FileHandle directory;
 	struct stat parentInfo;
-	int status = PathResolver::openBeneath(base, parent, directory, parentInfo);
+	std::string name;
+	int status = openTargetParent(base, relative, directory, parentInfo, name);
 	if (status != 200) return failure(result, status, server);
 	FileHandle target;
 	struct stat info;
