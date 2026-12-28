@@ -21,6 +21,8 @@ SRC_SERVER	:=	Poller.cpp \
 
 SRC_HTTP	:=	AutoIndex.cpp \
 				FileMethodHandler.cpp \
+				HttpParser.cpp \
+				HttpRequest.cpp \
 				HttpResponse.cpp \
 				MimeTypes.cpp \
 				MultipartParser.cpp \
@@ -54,6 +56,8 @@ HDR_SERVER	:=	IEventHandler.hpp \
 
 HDR_HTTP	:=	AutoIndex.hpp \
 				FileMethodHandler.hpp \
+				HttpParser.hpp \
+				HttpRequest.hpp \
 				HttpResponse.hpp \
 				MimeTypes.hpp \
 				MultipartParser.hpp \

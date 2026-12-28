@@ -29,6 +29,9 @@ exec_suite() {
         config)
             env RUNNER="$valgrind_cmd" sh tests/config/test_config.sh ${mode:+"$mode"} "$webserv"
             ;;
+        parser)
+            $valgrind_cmd "./${obj_dir}/test_parser" ${mode:+"$mode"}
+            ;;
         router)
             $valgrind_cmd "./${obj_dir}/test_router" ${mode:+"$mode"}
             ;;
@@ -109,7 +112,7 @@ run_suite() {
 "
 }
 
-for name in config router upload cgi poller connection server; do
+for name in config parser router upload cgi poller connection server; do
     run_suite "$name"
 done
 

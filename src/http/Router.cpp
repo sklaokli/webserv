@@ -91,12 +91,7 @@ HttpResponse Router::error(int status, const ServerConfig& server) {
 			return response;
 		}
 	}
-	const std::string title =
-	    Utils::toString(status) + " " + HttpResponse::reason(status);
-	response.body =
-	    "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-	    "<title>" +
-	    title + "</title></head><body><h1>" + title + "</h1></body></html>\n";
+	response.body = HttpResponse::defaultErrorHtml(status);
 	return response;
 }
 

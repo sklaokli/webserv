@@ -1,6 +1,8 @@
 #include "http/HttpResponse.hpp"
+#include "utils/Utils.hpp"
 #include <cctype>
 #include <cstddef>
+#include <iomanip>
 #include <sstream>
 #include <stdexcept>
 
@@ -35,6 +37,10 @@ bool validHeaderValue(const std::string& value) {
 } // namespace
 
 HttpResponse::HttpResponse(int code) : status(code) {}
+
+void HttpResponse::setStatus(int code) {
+	status = code;
+}
 
 void HttpResponse::setHeader(const std::string& name,
                              const std::string& value) {
@@ -94,8 +100,26 @@ HttpResponse::getHeaders(const std::string& name) const {
 	return values;
 }
 
+void HttpResponse::setBody(const std::string& data,
+                           const std::string& contentType) {
+	body = data;
+	if (!contentType.empty()) setContentType(contentType);
+}
+
+void HttpResponse::setContentType(const std::string& contentType) {
+	setHeader("Content-Type", contentType);
+}
+
+void HttpResponse::setConnection(bool keepAlive) {
+	setHeader("Connection", keepAlive ? "keep-alive" : "close");
+}
+
 std::string HttpResponse::reason(int code) {
 	switch (code) {
+		case 100:
+			return "Continue";
+		case 101:
+			return "Switching Protocols";
 		case 200:
 			return "OK";
 		case 201:
@@ -104,6 +128,8 @@ std::string HttpResponse::reason(int code) {
 			return "Accepted";
 		case 204:
 			return "No Content";
+		case 206:
+			return "Partial Content";
 		case 300:
 			return "Multiple Choices";
 		case 301:
@@ -120,6 +146,8 @@ std::string HttpResponse::reason(int code) {
 			return "Permanent Redirect";
 		case 400:
 			return "Bad Request";
+		case 401:
+			return "Unauthorized";
 		case 403:
 			return "Forbidden";
 		case 404:
@@ -130,6 +158,8 @@ std::string HttpResponse::reason(int code) {
 			return "Request Timeout";
 		case 409:
 			return "Conflict";
+		case 410:
+			return "Gone";
 		case 411:
 			return "Length Required";
 		case 413:
@@ -138,6 +168,8 @@ std::string HttpResponse::reason(int code) {
 			return "URI Too Long";
 		case 415:
 			return "Unsupported Media Type";
+		case 431:
+			return "Request Header Fields Too Large";
 		case 500:
 			return "Internal Server Error";
 		case 501:
@@ -155,6 +187,44 @@ std::string HttpResponse::reason(int code) {
 	}
 }
 
+std::string HttpResponse::formatHttpDate(std::time_t timestamp) {
+	static const char* const kDays[7] = {"Sun", "Mon", "Tue", "Wed",
+	                                     "Thu", "Fri", "Sat"};
+	static const char* const kMonths[12] = {"Jan", "Feb", "Mar", "Apr",
+	                                        "May", "Jun", "Jul", "Aug",
+	                                        "Sep", "Oct", "Nov", "Dec"};
+	std::tm* utc = std::gmtime(&timestamp);
+	if (utc == NULL || utc->tm_wday < 0 || utc->tm_wday > 6 ||
+	    utc->tm_mon < 0 || utc->tm_mon > 11) {
+		return "";
+	}
+	std::ostringstream out;
+	out << kDays[utc->tm_wday] << ", " << std::setw(2) << std::setfill('0')
+	    << utc->tm_mday << ' ' << kMonths[utc->tm_mon] << ' '
+	    << (utc->tm_year + 1900) << ' ' << std::setw(2) << std::setfill('0')
+	    << utc->tm_hour << ':' << std::setw(2) << std::setfill('0')
+	    << utc->tm_min << ':' << std::setw(2) << std::setfill('0')
+	    << utc->tm_sec << " GMT";
+	return out.str();
+}
+
+std::string HttpResponse::defaultErrorHtml(int status) {
+	const std::string title = Utils::toString(status) + " " + reason(status);
+	return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+	       "<title>" +
+	       title + "</title></head><body><h1>" + title +
+	       "</h1></body></html>\n";
+}
+
+HttpResponse HttpResponse::makeError(int status, bool keepAlive) {
+	HttpResponse response(status);
+	response.setHeader("Content-Type", "text/html; charset=utf-8");
+	response.setHeader("X-Content-Type-Options", "nosniff");
+	response.setConnection(keepAlive);
+	response.body = defaultErrorHtml(status);
+	return response;
+}
+
 std::string HttpResponse::serialize(bool head) const {
 	std::ostringstream out;
 	out << "HTTP/1.1 " << status << " " << reason(status) << "\r\n";
@@ -165,6 +235,11 @@ std::string HttpResponse::serialize(bool head) const {
 		}
 		if (!headerNameEquals(headers[i].first, "content-length"))
 			out << headers[i].first << ": " << headers[i].second << "\r\n";
+	}
+	if (!hasHeader("server")) out << "Server: webserv/1.0\r\n";
+	if (!hasHeader("date")) {
+		const std::string date = formatHttpDate(std::time(NULL));
+		if (!date.empty()) out << "Date: " << date << "\r\n";
 	}
 	const bool noBody =
 	    (status >= 100 && status < 200) || status == 204 || status == 304;
