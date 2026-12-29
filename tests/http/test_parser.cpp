@@ -309,6 +309,33 @@ static void testRfc7230Validation() {
 	             std::string(HttpParser::MAX_REQUEST_LINE_LEN + 10, 'A') +
 	             " / HTTP/1.1\r\n"),
 	         501, "oversized method token -> 501");
+	checkInt(
+	    parseExpectError("GET / HTTP/1.1" + std::string(9000, 'x') + "\r\n"),
+	    400, "oversized HTTP version -> 400");
+	{
+		HttpParser p;
+		const std::string raw =
+		    "GET / HTTP/1.1" + std::string(9000, 'x') + "\r\n";
+		(void)feedInSteps(p, raw, 1);
+		checkBool(p.hasError() && p.getErrorCode() == 400, true,
+		          "streamed oversized version -> 400");
+	}
+	checkInt(parseExpectError("GET /" +
+	                          std::string(HttpParser::MAX_URI_LEN - 1, 'a') +
+	                          " HTTP/1.1" + std::string(100, 'x') + "\r\n"),
+	         400, "MAX_URI_LEN + huge version -> 400");
+	checkInt(parseExpectError("GET /" +
+	                          std::string(HttpParser::MAX_URI_LEN + 59, 'a') +
+	                          " HTTP/1.1\r\n"),
+	         414, "oversized URI before 2nd SP -> 414");
+	checkInt(parseExpectError(" /" + std::string(9000, 'a') + "\r\n"), 400,
+	         "leading space overflow -> 400");
+	checkInt(parseExpectError("GET  /" + std::string(9000, 'a') + "\r\n"), 400,
+	         "double space overflow -> 400");
+	checkInt(parseExpectError("G@T /" + std::string(9000, 'a') + "\r\n"), 400,
+	         "invalid method + huge target -> 400");
+	checkInt(parseExpectError("PATCH /" + std::string(9000, 'a') + "\r\n"), 501,
+	         "unsupported method + huge target -> 501");
 	checkInt(parseExpectError("GET / HTTP/2.0\r\nHost: x\r\n\r\n"), 505,
 	         "HTTP/2.0 -> 505");
 	checkInt(parseExpectError("GET / HTTP/0.9\r\nHost: x\r\n\r\n"), 505,

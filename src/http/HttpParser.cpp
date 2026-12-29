@@ -198,34 +198,49 @@ bool percentDecode(const std::string& raw, std::string& out) {
 
 int classifyRequestLineOverflow(const std::string& buffered, const char* data,
                                 std::size_t sliceLen, std::size_t maxLen) {
-	bool sawSpace = false;
-	bool allToken = true;
-	for (std::size_t i = 0; i < buffered.size(); ++i) {
+	std::size_t spaceCount = 0;
+	std::string method;
+	bool methodAllToken = true;
+	std::size_t targetLen = 0;
+	std::size_t scanned = 0;
+	const std::size_t limit = maxLen + 2;
+
+	for (std::size_t i = 0;
+	     i < buffered.size() && scanned < limit && spaceCount < 2; ++i) {
 		const unsigned char c = static_cast<unsigned char>(buffered[i]);
+		++scanned;
 		if (c == ' ') {
-			sawSpace = true;
-			break;
+			++spaceCount;
+		} else if (spaceCount == 0) {
+			if (!isTokenChar(c)) methodAllToken = false;
+			if (method.size() <= 16) method += static_cast<char>(c);
+		} else if (spaceCount == 1) {
+			++targetLen;
 		}
-		if (!isTokenChar(c)) allToken = false;
 	}
-	if (!sawSpace && data != NULL) {
-		std::size_t remaining = 0;
-		if (buffered.size() < maxLen + 2) {
-			remaining = (maxLen + 2) - buffered.size();
-		}
-		const std::size_t scanLen =
-		    (sliceLen < remaining) ? sliceLen : remaining;
-		for (std::size_t i = 0; i < scanLen; ++i) {
+	if (data != NULL) {
+		for (std::size_t i = 0;
+		     i < sliceLen && scanned < limit && spaceCount < 2; ++i) {
 			const unsigned char c = static_cast<unsigned char>(data[i]);
+			++scanned;
 			if (c == ' ') {
-				sawSpace = true;
-				break;
+				++spaceCount;
+			} else if (spaceCount == 0) {
+				if (!isTokenChar(c)) methodAllToken = false;
+				if (method.size() <= 16) method += static_cast<char>(c);
+			} else if (spaceCount == 1) {
+				++targetLen;
 			}
-			if (!isTokenChar(c)) allToken = false;
 		}
 	}
-	if (sawSpace) return 414;
-	return allToken ? 501 : 400;
+
+	if (spaceCount == 0) return methodAllToken ? 501 : 400;
+	if (method.empty() || !methodAllToken) return 400;
+	if (!isSupportedMethod(method)) return 501;
+	if (spaceCount == 1) return 414;
+	if (targetLen == 0) return 400;
+	if (targetLen > HttpParser::MAX_URI_LEN) return 414;
+	return 400;
 }
 
 std::string trimTrailingOws(const std::string& s) {
